@@ -43,7 +43,7 @@ export default function Modal({ open, onClose, title, description, side = false,
               : cn('animate-pop-in max-h-[92vh] rounded-t-2xl sm:rounded-2xl', widths[size]),
           )}
         >
-          <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-6 py-4">
+          <div className="flex items-start justify-between gap-4 border-b border-slate-100 px-4 py-4 sm:px-6">
             <div>
               <h2 className="text-base font-semibold text-slate-900">{title}</h2>
               {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
@@ -52,8 +52,12 @@ export default function Modal({ open, onClose, title, description, side = false,
               <X className="size-5" />
             </button>
           </div>
-          <div className="flex-1 overflow-y-auto px-6 py-5">{children}</div>
-          {footer && <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-6 py-3.5 sm:rounded-b-2xl">{footer}</div>}
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-5 sm:px-6">{children}</div>
+          {footer && (
+            <div className="flex justify-end gap-2 border-t border-slate-100 bg-slate-50/60 px-4 pt-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] sm:rounded-b-2xl sm:px-6">
+              {footer}
+            </div>
+          )}
         </div>
       </div>
     </div>,

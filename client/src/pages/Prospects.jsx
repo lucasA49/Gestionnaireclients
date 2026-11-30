@@ -126,16 +126,16 @@ export default function Prospects() {
         }
       />
 
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-        <div className="flex-1 sm:max-w-xs">
+      <div className="mb-4 grid grid-cols-2 gap-2 sm:flex sm:flex-row">
+        <div className="col-span-2 flex-1 sm:max-w-xs">
           <Input icon={Search} placeholder="Rechercher un nom, une entreprise…" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {view === 'table' && (
-          <div className="sm:w-44">
-            <Select value={stage} onChange={(e) => setStage(e.target.value)} options={STAGES} placeholder="Toutes les étapes" />
+          <div className="min-w-0 sm:w-44">
+            <Select value={stage} onChange={(e) => setStage(e.target.value)} options={STAGES} placeholder="Étapes" />
           </div>
         )}
-        <div className="sm:w-48">
+        <div className={view === 'table' ? 'min-w-0 sm:w-48' : 'col-span-2 sm:w-48'}>
           <Select value={temperature} onChange={(e) => setTemperature(e.target.value)} options={toOptions(TEMPERATURES)} placeholder="Températures" />
         </div>
       </div>
@@ -152,6 +152,23 @@ export default function Prospects() {
             columns={columns}
             rows={filtered}
             rowLink={(p) => `/contacts/${p.id}`}
+            mobileCard={(p) => (
+              <div className="flex gap-3">
+                <Avatar contact={p} size="sm" className="mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate font-medium text-slate-900">{fullName(p)}</p>
+                    {p.estimated_value ? <span className="shrink-0 text-sm font-semibold text-slate-900 tabular-nums">{moneyShort(p.estimated_value)}</span> : null}
+                  </div>
+                  <p className="truncate text-xs text-slate-500">{p.company || p.job_title || p.email || '—'}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <StageBadge stage={p.pipeline_stage} />
+                    <TemperatureBadge value={p.temperature} />
+                    {p.next_follow_up_at && <FollowUpBadge value={p.next_follow_up_at} />}
+                  </div>
+                </div>
+              </div>
+            )}
             empty={
               <EmptyState
                 icon={Target}

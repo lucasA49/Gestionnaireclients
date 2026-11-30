@@ -2,7 +2,7 @@ import { cn } from '../../lib/cn.js'
 
 export function Card({ className, children, ...props }) {
   return (
-    <div className={cn('rounded-xl border border-slate-200/80 bg-white shadow-xs', className)} {...props}>
+    <div className={cn('min-w-0 rounded-xl border border-slate-200/80 bg-white shadow-xs', className)} {...props}>
       {children}
     </div>
   )
@@ -10,7 +10,7 @@ export function Card({ className, children, ...props }) {
 
 export function CardHeader({ title, description, icon: Icon, action, className }) {
   return (
-    <div className={cn('flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-3.5', className)}>
+    <div className={cn('flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5', className)}>
       <div className="flex min-w-0 items-center gap-2.5">
         {Icon && <Icon className="size-4 shrink-0 text-slate-400" />}
         <div className="min-w-0">
@@ -28,8 +28,8 @@ export function InfoList({ items }) {
   return (
     <dl className="divide-y divide-slate-100">
       {items.filter(Boolean).map(({ label, value, icon: Icon }) => (
-        <div key={label} className="flex items-start gap-3 px-5 py-2.5 text-sm">
-          <dt className="flex w-36 shrink-0 items-center gap-2 text-slate-500">
+        <div key={label} className="flex items-start gap-3 px-4 py-2.5 text-sm sm:px-5">
+          <dt className="flex w-28 shrink-0 items-center gap-2 text-slate-500 sm:w-36">
             {Icon && <Icon className="size-3.5 text-slate-400" />}
             {label}
           </dt>

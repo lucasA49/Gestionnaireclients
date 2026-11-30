@@ -24,7 +24,7 @@ export default function TotalsCard({ totals: t, discountRate, onDiscountChange, 
         <div className="flex items-center justify-between gap-3">
           <dt className="text-slate-600">Remise commerciale</dt>
           <dd className="flex items-center gap-2">
-            {t.discount > 0 && <span className="text-emerald-700 tabular-nums">- {money(t.discount)}</span>}
+            {t.discount > 0 && <span className="whitespace-nowrap text-emerald-700 tabular-nums">- {money(t.discount)}</span>}
             <div className="w-20">
               <Input type="number" min="0" max="100" step="any" value={discountRate} onChange={onDiscountChange} suffix="%" className="h-8 text-right" />
             </div>

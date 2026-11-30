@@ -144,7 +144,7 @@ export default function ContactDetail() {
       {/* En-tête */}
       <Card className="mb-6 overflow-hidden">
         <div className="h-14 bg-gradient-to-r from-indigo-500/15 via-violet-500/10 to-sky-500/15" />
-        <div className="flex flex-col gap-4 px-6 pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-4 px-4 pb-4 sm:px-6 sm:pb-5 lg:flex-row lg:items-end lg:justify-between">
           <div className="flex items-start gap-4">
             <Avatar contact={c} size="lg" className="-mt-7 ring-4" />
             <div className="min-w-0 pt-3">
@@ -171,9 +171,14 @@ export default function ContactDetail() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" icon={BellPlus} onClick={() => setModal('log')}>Enregistrer une relance</Button>
-            <Button icon={FilePlus2} to={`/devis/nouveau?contact=${c.id}`}>Devis</Button>
-            {isProspect && <Button variant="success" icon={PartyPopper} onClick={() => setModal('convert')}>Convertir en client</Button>}
+            <Button variant="primary" icon={BellPlus} onClick={() => setModal('log')} className="w-full sm:w-auto">Enregistrer une relance</Button>
+            <Button icon={FilePlus2} to={`/devis/nouveau?contact=${c.id}`} className="flex-1 sm:flex-none">Devis</Button>
+            {isProspect && (
+              <Button variant="success" icon={PartyPopper} onClick={() => setModal('convert')} className="flex-1 sm:flex-none">
+                <span className="sm:hidden">Convertir</span>
+                <span className="hidden sm:inline">Convertir en client</span>
+              </Button>
+            )}
             <Button size="icon" variant="ghost" icon={Pencil} onClick={() => setModal('edit')} aria-label="Modifier" title="Modifier" />
             <Button size="icon" variant="danger-ghost" icon={Trash2} onClick={handleDelete} aria-label="Supprimer" title="Supprimer" />
           </div>
@@ -182,38 +187,42 @@ export default function ContactDetail() {
 
       <div className="grid gap-6 xl:grid-cols-3">
         <div className="space-y-6 xl:col-span-2">
-          {/* Prochaine relance */}
+          {/* Prochaine relance (mobile : empilé ; desktop : sur une ligne) */}
           <div
             className={cn(
-              'flex flex-wrap items-center gap-4 rounded-xl border px-5 py-4',
+              'rounded-xl border p-4 sm:flex sm:flex-wrap sm:items-center sm:gap-4 sm:px-5',
               overdue ? 'border-rose-200 bg-rose-50/60' : c.next_follow_up_at ? 'border-indigo-100 bg-indigo-50/50' : 'border-dashed border-slate-300 bg-white',
             )}
           >
-            <div className={cn('flex size-10 items-center justify-center rounded-xl', overdue ? 'bg-rose-100' : 'bg-white ring-1 ring-indigo-100')}>
-              <CalendarClock className={cn('size-5', overdue ? 'text-rose-600' : 'text-indigo-500')} />
+            <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
+              <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', overdue ? 'bg-rose-100' : 'bg-white ring-1 ring-indigo-100')}>
+                <CalendarClock className={cn('size-5', overdue ? 'text-rose-600' : 'text-indigo-500')} />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">Prochaine relance</p>
+                {c.next_follow_up_at ? (
+                  <>
+                    <p className="mt-0.5 text-sm font-semibold text-slate-900">{dateTime(c.next_follow_up_at)}</p>
+                    {c.next_follow_up_note && <p className="text-sm text-slate-600">{c.next_follow_up_note}</p>}
+                  </>
+                ) : (
+                  <p className="mt-0.5 text-sm text-slate-500">Aucune relance planifiée</p>
+                )}
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-medium tracking-wide text-slate-500 uppercase">Prochaine relance</p>
-              {c.next_follow_up_at ? (
-                <p className="mt-0.5 text-sm text-slate-900">
-                  <span className="font-semibold">{dateTime(c.next_follow_up_at)}</span>
-                  {c.next_follow_up_note && <span className="text-slate-600"> — {c.next_follow_up_note}</span>}
-                </p>
-              ) : (
-                <p className="mt-0.5 text-sm text-slate-500">Aucune relance planifiée</p>
-              )}
-            </div>
-            {c.next_follow_up_at && <FollowUpBadge value={c.next_follow_up_at} />}
-            <div className="flex gap-1">
-              <Button size="sm" variant={overdue ? 'primary' : 'secondary'} onClick={() => setModal('log')}>
-                {c.next_follow_up_at ? 'Relance faite' : 'Planifier'}
-              </Button>
-              {c.next_follow_up_at && <Button size="icon" variant="ghost" icon={X} onClick={clearFollowUp} title="Retirer la relance" />}
+            <div className="mt-3 flex items-center gap-2 sm:mt-0">
+              {c.next_follow_up_at && <FollowUpBadge value={c.next_follow_up_at} />}
+              <div className="ml-auto flex gap-1">
+                <Button size="sm" variant={overdue ? 'primary' : 'secondary'} onClick={() => setModal('log')}>
+                  {c.next_follow_up_at ? 'Relance faite' : 'Planifier'}
+                </Button>
+                {c.next_follow_up_at && <Button size="icon" variant="ghost" icon={X} onClick={clearFollowUp} title="Retirer la relance" aria-label="Retirer la relance" />}
+              </div>
             </div>
           </div>
 
           <Card>
-            <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3">
+            <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5">
               <Segmented
                 value={tab}
                 onChange={setTab}

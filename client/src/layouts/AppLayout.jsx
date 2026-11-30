@@ -149,10 +149,60 @@ function Sidebar({ counts, onNavigate }) {
   )
 }
 
+// Onglets du bas (mobile) : les 5 écrans du quotidien, accessibles d'un pouce
+const TABS = [
+  { to: '/', label: 'Accueil', icon: LayoutDashboard, end: true },
+  { to: '/relances', label: 'Relances', icon: BellRing, badge: 'followUps' },
+  { to: '/prospection', label: 'Prospects', icon: Target },
+  { to: '/clients', label: 'Clients', icon: Users },
+  { to: '/devis', label: 'Devis', icon: FileText },
+]
+
+function BottomNav({ counts }) {
+  return (
+    <nav
+      aria-label="Navigation principale"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden"
+    >
+      <div className="mx-auto grid max-w-lg grid-cols-5">
+        {TABS.map(({ to, label, icon: Icon, end, badge }) => (
+          <NavLink
+            key={to}
+            to={to}
+            end={end}
+            className={({ isActive }) =>
+              cn(
+                'relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[11px] font-medium transition active:scale-95',
+                isActive ? 'text-indigo-600' : 'text-slate-500',
+              )
+            }
+          >
+            {({ isActive }) => (
+              <>
+                <span className={cn('flex h-7 w-12 items-center justify-center rounded-full transition', isActive && 'bg-indigo-50')}>
+                  <Icon className="size-5" />
+                </span>
+                {label}
+                {badge && counts?.[badge] > 0 && (
+                  <span className="absolute top-1 left-1/2 ml-2 min-w-4 rounded-full bg-rose-500 px-1 text-center text-[10px] leading-4 font-semibold text-white tabular-nums">
+                    {counts[badge]}
+                  </span>
+                )}
+              </>
+            )}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  )
+}
+
 export default function AppLayout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const [counts, setCounts] = useState(null)
   const location = useLocation()
+  // L'éditeur de devis a sa propre barre d'actions en bas d'écran
+  const hideBottomNav = /^\/devis\/.+/.test(location.pathname)
 
   // Compteur de relances (en retard + aujourd'hui), rafraîchi à chaque changement de page
   useEffect(() => {
@@ -162,37 +212,55 @@ export default function AppLayout() {
       .catch(() => {})
   }, [location.pathname])
 
+  // Menu mobile : fermé à chaque changement de page, défilement de la page bloqué quand il est ouvert
+  useEffect(() => setMobileOpen(false), [location.pathname])
+  useEffect(() => {
+    if (!mobileOpen) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
+  }, [mobileOpen])
+
   return (
-    <div className="min-h-screen">
+    <div className="min-h-dvh">
       {/* Desktop */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-60 lg:block">
         <Sidebar counts={counts} />
       </aside>
 
-      {/* Mobile */}
-      <div className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-4 py-3 backdrop-blur lg:hidden">
-        <button onClick={() => setMobileOpen(true)} className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100" aria-label="Menu">
+      {/* Mobile : barre du haut */}
+      <header className="sticky top-0 z-30 flex items-center gap-3 border-b border-slate-200 bg-white/90 px-3 pt-[env(safe-area-inset-top)] backdrop-blur lg:hidden">
+        <button onClick={() => setMobileOpen(true)} className="-ml-1 flex size-11 items-center justify-center rounded-lg text-slate-600 active:bg-slate-100" aria-label="Menu">
           <Menu className="size-5" />
         </button>
-        <span className="text-sm font-semibold text-slate-900">Gestionnaire Clients</span>
-      </div>
+        <span className="flex items-center gap-2 py-3 text-sm font-semibold text-slate-900">
+          <span className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-indigo-500 to-violet-600">
+            <Sparkles className="size-3.5 text-white" />
+          </span>
+          Gestionnaire Clients
+        </span>
+      </header>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <div className="absolute inset-0 bg-slate-900/50" onClick={() => setMobileOpen(false)} />
-          <div className="animate-fade-in absolute inset-y-0 left-0 w-64">
+          <div className="animate-fade-in absolute inset-0 bg-slate-900/50" onClick={() => setMobileOpen(false)} />
+          <div className="animate-slide-in-left absolute inset-y-0 left-0 w-72 max-w-[85vw] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] bg-slate-950 shadow-2xl">
             <Sidebar counts={counts} onNavigate={() => setMobileOpen(false)} />
-            <button onClick={() => setMobileOpen(false)} className="absolute top-5 -right-10 text-white" aria-label="Fermer">
-              <X className="size-6" />
+            <button onClick={() => setMobileOpen(false)} className="absolute top-[max(1rem,env(safe-area-inset-top))] right-3 flex size-10 items-center justify-center rounded-lg text-slate-400 active:bg-white/10" aria-label="Fermer le menu">
+              <X className="size-5" />
             </button>
           </div>
         </div>
       )}
 
       <main className="lg:pl-60">
-        <div className="mx-auto max-w-[1400px] px-4 py-6 sm:px-6 lg:px-10 lg:py-8">
+        <div className={cn('mx-auto max-w-[1400px] px-4 pt-5 sm:px-6 lg:px-10 lg:py-8', hideBottomNav ? 'pb-28 lg:pb-8' : 'pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-8')}>
           <Outlet />
         </div>
       </main>
+
+      {!hideBottomNav && <BottomNav counts={counts} />}
     </div>
   )
 }

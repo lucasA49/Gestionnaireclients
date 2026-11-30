@@ -10,7 +10,7 @@ import { money } from '../../lib/format.js'
 import { cn } from '../../lib/cn.js'
 
 const numberInput =
-  'h-9 w-full rounded-lg border-0 bg-white px-2.5 text-right text-sm tabular-nums ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none'
+  'h-10 sm:h-9 w-full rounded-lg border-0 bg-white px-2.5 text-right text-base sm:text-sm tabular-nums ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none'
 
 function Mini({ label, children, className }) {
   return (
@@ -47,11 +47,11 @@ function VatBanner({ vatExempt, defaultRate, onApplyAll }) {
             Saisissez vos prix <strong>hors taxes (HT)</strong> : la TVA est calculée automatiquement, ligne par ligne.
           </span>
         </p>
-        <div className="flex items-center gap-1.5">
-          <div className="w-52">
-            <Select value={rate} onChange={(e) => setRate(e.target.value)} options={vatSelectOptions} aria-label="Taux à appliquer" className="h-8 text-[13px]" />
+        <div className="flex w-full items-center gap-1.5 sm:w-auto">
+          <div className="min-w-0 flex-1 sm:w-52 sm:flex-none">
+            <Select value={rate} onChange={(e) => setRate(e.target.value)} options={vatSelectOptions} aria-label="Taux à appliquer" className="sm:h-8 sm:text-[13px]" />
           </div>
-          <Button size="sm" onClick={() => onApplyAll(rate)}>Appliquer à tout</Button>
+          <Button size="sm" onClick={() => onApplyAll(rate)} className="shrink-0">Appliquer à tout</Button>
         </div>
       </div>
       <button type="button" onClick={() => setHelp((h) => !h)} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-indigo-700 hover:underline">
@@ -89,7 +89,7 @@ export default function LineItems({ items, vatExempt, defaultRate, discountRate,
 
   return (
     <>
-      <div className="space-y-3 border-b border-slate-100 px-5 py-4">
+      <div className="space-y-3 border-b border-slate-100 px-4 py-4 sm:px-5">
         <VatBanner vatExempt={vatExempt} defaultRate={defaultRate} onApplyAll={(rate) => onChange(items.map((it) => ({ ...it, vat_rate: rate })))} />
         <div>
           <p className="mb-2 flex items-center gap-1.5 text-xs font-medium text-slate-500">
@@ -115,7 +115,7 @@ export default function LineItems({ items, vatExempt, defaultRate, discountRate,
           const ht = lineHt(it)
           const ttc = vatExempt ? ht : ht * (1 + (Number(it.vat_rate) || 0) / 100)
           return (
-            <li key={it.key} className="group flex gap-3 px-5 py-4">
+            <li key={it.key} className="group flex gap-2.5 px-3 py-4 sm:gap-3 sm:px-5">
               <div className="flex flex-col items-center gap-1 pt-2">
                 <span className="flex size-6 items-center justify-center rounded-full bg-slate-100 text-[11px] font-semibold text-slate-500 tabular-nums">{idx + 1}</span>
                 <button type="button" disabled={idx === 0} onClick={() => move(idx, -1)} className="text-slate-300 hover:text-slate-600 disabled:invisible" aria-label="Monter">
@@ -133,7 +133,7 @@ export default function LineItems({ items, vatExempt, defaultRate, discountRate,
                     value={it.description}
                     onChange={(e) => update(it.key, 'description', e.target.value)}
                     placeholder="Désignation de la prestation (ex : Développement de l'espace client)"
-                    className="field-sizing-content min-h-9 w-full resize-none rounded-lg border-0 bg-white px-3 py-2 text-sm text-slate-900 ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    className="field-sizing-content min-h-10 sm:min-h-9 w-full resize-none rounded-lg border-0 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                   />
                   <button
                     type="button"

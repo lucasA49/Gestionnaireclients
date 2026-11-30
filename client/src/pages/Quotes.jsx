@@ -102,23 +102,25 @@ export default function Quotes() {
       />
 
       {!loading && !error && (
-        <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <div className="mb-6 grid grid-cols-3 gap-2 sm:gap-4">
           {[
             { label: 'En attente de réponse', value: sum('envoye'), tone: 'from-sky-500 to-indigo-500' },
             { label: 'Acceptés', value: sum('accepte'), tone: 'from-emerald-500 to-teal-500' },
             { label: 'Brouillons', value: sum('brouillon'), tone: 'from-slate-400 to-slate-500' },
           ].map((s) => (
-            <Card key={s.label} className="relative overflow-hidden p-5">
+            <Card key={s.label} className="relative overflow-hidden p-3 sm:p-5">
               <div className={`absolute inset-x-0 top-0 h-0.5 bg-gradient-to-r ${s.tone}`} />
-              <p className="text-[13px] text-slate-500">{s.label}</p>
-              <p className="mt-1 text-xl font-semibold text-slate-900 tabular-nums">{moneyShort(s.value)} <span className="text-sm font-normal text-slate-400">HT</span></p>
+              <p className="text-[11px] leading-tight text-slate-500 sm:text-[13px]">{s.label}</p>
+              <p className="mt-1 text-base font-semibold text-slate-900 tabular-nums sm:text-xl">
+                {moneyShort(s.value)} <span className="hidden text-sm font-normal text-slate-400 sm:inline">HT</span>
+              </p>
             </Card>
           ))}
         </div>
       )}
 
       <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-        <div className="scrollbar-thin overflow-x-auto">
+        <div className="scrollbar-thin -mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <Segmented
             value={status}
             onChange={setStatus}
@@ -143,6 +145,19 @@ export default function Quotes() {
             columns={columns}
             rows={filtered}
             rowLink={(q) => `/devis/${q.id}`}
+            mobileCard={(q) => (
+              <div>
+                <div className="flex items-baseline justify-between gap-2">
+                  <p className="truncate font-medium text-slate-900">{q.company || fullName(q)}</p>
+                  <span className="shrink-0 text-sm font-semibold text-slate-900 tabular-nums">{money(q.total_ttc)}</span>
+                </div>
+                <p className="truncate text-xs text-slate-500">{q.title || 'Sans objet'}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                  <QuoteStatusBadge status={q.status} />
+                  <span className="text-xs text-slate-400 tabular-nums">{q.number} · {date(q.issue_date)}</span>
+                </div>
+              </div>
+            )}
             empty={
               <EmptyState
                 icon={FileText}

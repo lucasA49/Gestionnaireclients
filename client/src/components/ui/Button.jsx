@@ -12,9 +12,9 @@ const variants = {
 }
 const sizes = {
   xs: 'h-7 px-2 text-xs gap-1',
-  sm: 'h-8 px-3 text-[13px] gap-1.5',
-  md: 'h-9 px-3.5 text-sm gap-2',
-  icon: 'h-8 w-8 justify-center',
+  sm: 'h-9 sm:h-8 px-3 text-[13px] gap-1.5',
+  md: 'h-10 sm:h-9 px-3.5 text-sm gap-2',
+  icon: 'h-10 w-10 sm:h-8 sm:w-8 justify-center',
 }
 
 export default function Button({ variant = 'secondary', size = 'md', icon: Icon, loading, to, href, className, children, ...props }) {

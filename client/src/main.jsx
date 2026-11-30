@@ -14,7 +14,14 @@ createRoot(document.getElementById('root')).render(
       <AuthProvider>
         <ConfirmProvider>
           <App />
-          <Toaster position="bottom-right" richColors closeButton toastOptions={{ style: { fontFamily: 'inherit' } }} />
+          <Toaster
+            position="bottom-right"
+            richColors
+            closeButton
+            // mobile : au-dessus de la barre d'onglets
+            mobileOffset={{ bottom: 'calc(5.5rem + env(safe-area-inset-bottom))', left: 12, right: 12 }}
+            toastOptions={{ style: { fontFamily: 'inherit' } }}
+          />
         </ConfirmProvider>
       </AuthProvider>
     </BrowserRouter>

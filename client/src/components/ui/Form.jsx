@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { cn } from '../../lib/cn.js'
 
 const base =
-  'block w-full rounded-lg border-0 bg-white px-3 text-sm text-slate-900 shadow-xs ring-1 ring-inset ring-slate-200 ' +
+  'block w-full rounded-lg border-0 bg-white px-3 text-base sm:text-sm text-slate-900 shadow-xs ring-1 ring-inset ring-slate-200 ' +
   'placeholder:text-slate-400 transition focus:ring-2 focus:ring-inset focus:ring-indigo-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500'
 
 export function Field({ label, hint, required, className, children }) {
@@ -22,11 +22,11 @@ export function Field({ label, hint, required, className, children }) {
 }
 
 export const Input = forwardRef(function Input({ className, icon: Icon, suffix, ...props }, ref) {
-  if (!Icon && !suffix) return <input ref={ref} className={cn(base, 'h-9', className)} {...props} />
+  if (!Icon && !suffix) return <input ref={ref} className={cn(base, 'h-10 sm:h-9', className)} {...props} />
   return (
     <div className="relative">
       {Icon && <Icon className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />}
-      <input ref={ref} className={cn(base, 'h-9', Icon && 'pl-9', suffix && 'pr-10', className)} {...props} />
+      <input ref={ref} className={cn(base, 'h-10 sm:h-9', Icon && 'pl-9', suffix && 'pr-10', className)} {...props} />
       {suffix && <span className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-sm text-slate-400">{suffix}</span>}
     </div>
   )
@@ -35,7 +35,7 @@ export const Input = forwardRef(function Input({ className, icon: Icon, suffix, 
 export function Select({ options, placeholder, className, ...props }) {
   return (
     <div className="relative">
-      <select className={cn(base, 'h-9 appearance-none pr-9', className)} {...props}>
+      <select className={cn(base, 'h-10 sm:h-9 appearance-none pr-9', className)} {...props}>
         {placeholder !== undefined && <option value="">{placeholder}</option>}
         {options.map((o) => (
           <option key={o.value} value={o.value}>

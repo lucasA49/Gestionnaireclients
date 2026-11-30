@@ -20,13 +20,13 @@ const monthly = (c) =>
 
 function Stat({ icon: Icon, label, value }) {
   return (
-    <div className="flex items-center gap-3 px-5 py-4">
-      <div className="flex size-9 items-center justify-center rounded-lg bg-slate-50 ring-1 ring-slate-100">
+    <div className="flex flex-col gap-2 px-3 py-3.5 sm:flex-row sm:items-center sm:gap-3 sm:px-5 sm:py-4">
+      <div className="hidden size-9 shrink-0 items-center justify-center rounded-lg bg-slate-50 ring-1 ring-slate-100 sm:flex">
         <Icon className="size-4 text-slate-500" />
       </div>
-      <div>
-        <p className="text-xs text-slate-500">{label}</p>
-        <p className="text-lg font-semibold text-slate-900 tabular-nums">{value}</p>
+      <div className="min-w-0">
+        <p className="text-[11px] leading-tight text-slate-500 sm:text-xs">{label}</p>
+        <p className="mt-1 text-base font-semibold text-slate-900 tabular-nums sm:mt-0 sm:text-lg">{value}</p>
       </div>
     </div>
   )
@@ -120,7 +120,7 @@ export default function Clients() {
       />
 
       {!loading && !error && (
-        <Card className="mb-6 grid divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <Card className="mb-6 grid grid-cols-3 divide-x divide-slate-100">
           <Stat icon={Users} label="Clients actifs" value={active.length} />
           <Stat icon={Repeat} label="Revenu récurrent mensuel" value={moneyShort(mrr)} />
           <Stat icon={CalendarClock} label="Échéances sous 60 jours" value={expiring} />
@@ -153,6 +153,29 @@ export default function Clients() {
             columns={columns}
             rows={filtered}
             rowLink={(c) => `/contacts/${c.id}`}
+            mobileCard={(c) => (
+              <div className="flex gap-3">
+                <Avatar contact={c} size="sm" className="mt-0.5" />
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate font-medium text-slate-900">{c.company || fullName(c)}</p>
+                    {c.contract_amount ? (
+                      <span className="shrink-0 text-sm font-semibold text-slate-900 tabular-nums">
+                        {moneyShort(c.contract_amount)}
+                        {c.billing_frequency && c.billing_frequency !== 'ponctuel' && <span className="text-xs font-normal text-slate-400"> /{BILLING[c.billing_frequency].slice(0, 4).toLowerCase()}.</span>}
+                      </span>
+                    ) : null}
+                  </div>
+                  <p className="truncate text-xs text-slate-500">
+                    {[c.company ? fullName(c) : null, CONTRACT_TYPES[c.contract_type]].filter(Boolean).join(' · ') || '—'}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <ClientStatusBadge status={c.client_status} />
+                    {c.contract_end && <ContractEndBadge value={c.contract_end} autoRenew={c.auto_renew} />}
+                  </div>
+                </div>
+              </div>
+            )}
             empty={
               <EmptyState
                 icon={Users}

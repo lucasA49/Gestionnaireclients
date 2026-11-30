@@ -22,15 +22,15 @@ function Kpi({ icon: Icon, label, value, sub, tone = 'indigo', to }) {
   }
   return (
     <Link to={to} className="group">
-      <Card className="h-full p-5 transition group-hover:border-slate-300 group-hover:shadow-sm">
-        <div className="flex items-center justify-between">
-          <p className="text-[13px] font-medium text-slate-500">{label}</p>
-          <div className={cn('flex size-8 items-center justify-center rounded-lg ring-1', tones[tone])}>
-            <Icon className="size-4" />
+      <Card className="h-full p-3.5 transition group-hover:border-slate-300 group-hover:shadow-sm group-active:scale-[0.98] sm:p-5">
+        <div className="flex items-start justify-between gap-2">
+          <p className="text-xs leading-tight font-medium text-slate-500 sm:text-[13px]">{label}</p>
+          <div className={cn('flex size-7 shrink-0 items-center justify-center rounded-lg ring-1 sm:size-8', tones[tone])}>
+            <Icon className="size-3.5 sm:size-4" />
           </div>
         </div>
-        <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums">{value}</p>
-        <p className="mt-1 text-xs text-slate-500">{sub}</p>
+        <p className="mt-2 text-xl font-semibold tracking-tight text-slate-900 tabular-nums sm:mt-3 sm:text-2xl">{value}</p>
+        <p className="mt-1 text-[11px] leading-snug text-slate-500 sm:text-xs">{sub}</p>
       </Card>
     </Link>
   )
@@ -63,8 +63,8 @@ export default function Dashboard() {
         description={new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
         actions={
           <>
-            <Button icon={UserPlus} to="/prospection?new=1">Prospect</Button>
-            <Button variant="primary" icon={FilePlus2} to="/devis/nouveau">Nouveau devis</Button>
+            <Button icon={UserPlus} to="/prospection?new=1" className="flex-1 sm:flex-none">Prospect</Button>
+            <Button variant="primary" icon={FilePlus2} to="/devis/nouveau" className="flex-1 sm:flex-none">Nouveau devis</Button>
           </>
         }
       />
@@ -85,7 +85,7 @@ export default function Dashboard() {
         </Link>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Kpi icon={Target} label="Pipeline en cours" value={moneyShort(stats.pipeline_value)} sub={`${stats.open_prospects} prospect${stats.open_prospects > 1 ? 's' : ''} actif${stats.open_prospects > 1 ? 's' : ''}`} to="/prospection" />
         <Kpi icon={Users} label="Clients actifs" value={stats.active_clients} sub={`${moneyShort(stats.mrr)} / mois de récurrent`} tone="emerald" to="/clients" />
         <Kpi icon={FileText} label="Devis en attente" value={moneyShort(stats.pending_quotes_value)} sub={`${stats.pending_quotes} devis envoyé${stats.pending_quotes > 1 ? 's' : ''} HT`} tone="sky" to="/devis" />
@@ -101,16 +101,21 @@ export default function Dashboard() {
             <ul className="divide-y divide-slate-100">
               {followUps.map((c) => (
                 <li key={c.id}>
-                  <Link to={`/contacts/${c.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-slate-50">
-                    <Avatar contact={c} size="sm" />
+                  <Link to={`/contacts/${c.id}`} className="flex items-start gap-3 px-4 py-3 transition hover:bg-slate-50 active:bg-slate-50 sm:items-center sm:px-5">
+                    <Avatar contact={c} size="sm" className="mt-0.5 sm:mt-0" />
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-medium text-slate-900">
                         {fullName(c)} {c.company && <span className="font-normal text-slate-500">· {c.company}</span>}
                       </p>
                       <p className="truncate text-xs text-slate-500">{c.next_follow_up_note || 'Relance'} · {dateTime(c.next_follow_up_at)}</p>
+                      <div className="mt-1.5 sm:hidden">
+                        <FollowUpBadge value={c.next_follow_up_at} />
+                      </div>
                     </div>
                     <Badge tone={c.kind === 'client' ? 'emerald' : 'indigo'} className="hidden sm:inline-flex">{c.kind === 'client' ? 'Client' : 'Prospect'}</Badge>
-                    <FollowUpBadge value={c.next_follow_up_at} />
+                    <span className="hidden shrink-0 sm:inline-flex">
+                      <FollowUpBadge value={c.next_follow_up_at} />
+                    </span>
                   </Link>
                 </li>
               ))}

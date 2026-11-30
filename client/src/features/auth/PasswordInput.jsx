@@ -4,7 +4,7 @@ import { RULES, passwordScore } from './password.js'
 import { cn } from '../../lib/cn.js'
 
 const base =
-  'block h-10 w-full rounded-lg border-0 bg-white pr-10 pl-10 text-sm text-slate-900 shadow-xs ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-indigo-500 focus:outline-none'
+  'block h-10 w-full rounded-lg border-0 bg-white pr-10 pl-10 text-base sm:text-sm text-slate-900 shadow-xs ring-1 ring-inset ring-slate-200 placeholder:text-slate-400 focus:ring-2 focus:ring-inset focus:ring-indigo-500 focus:outline-none'
 
 export function PasswordInput({ value, onChange, autoComplete = 'current-password', ...props }) {
   const [visible, setVisible] = useState(false)
