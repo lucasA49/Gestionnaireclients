@@ -9,6 +9,7 @@ import { PageLoader, ErrorState } from '../components/ui/States.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { settingsService } from '../services/index.js'
 import { VAT_RATES } from '../lib/constants.js'
+import BackupsCard from '../features/settings/BackupsCard.jsx'
 
 const LEGAL_FORMS = ['Micro-entreprise', 'EI', 'EURL', 'SASU', 'SAS', 'SARL', 'SA', 'Association'].map((v) => ({ value: v, label: v }))
 
@@ -164,6 +165,9 @@ export default function Settings() {
             </div>
           </Card>
         </div>
+      </div>
+      <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <BackupsCard />
       </div>
     </form>
   )

@@ -37,32 +37,61 @@ server/src/
   routes/               # URL -> contrôleur
   services/             # Génération PDF (pdfkit), envoi email (nodemailer)
   middlewares/          # Gestion d'erreurs
-server/db/schema.sql    # Schéma de la base (idempotent)
+server/db/migrations/   # Migrations SQL versionnées
+server/test/            # Tests automatisés
 ```
 
-## Démarrage
+## Démarrage (développement)
+
+Prérequis : Node.js ≥ 22.9 et PostgreSQL (Postgres.app sur macOS).
 
 ```bash
-# 1. Base de données : Postgres.app (https://postgresapp.com) doit être lancé
-#    psql = /Applications/Postgres.app/Contents/Versions/latest/bin/psql
+# 1. Base de données (une fois)
 psql -d postgres -c "CREATE ROLE gestion WITH LOGIN PASSWORD 'gestion';"
 createdb -O gestion gestion_clients
+createdb -O gestion gestion_clients_test      # pour les tests automatisés
 
-# 2. Backend
-cd server
-cp .env.example .env     # puis adapter si besoin
-npm install
-npm run db:init          # crée les tables
-npm run create-admin     # crée le premier compte administrateur (saisie masquée)
-npm run dev              # http://localhost:3000/api/health
+# 2. Installation
+npm run install:all
+cp server/.env.example server/.env            # puis adapter si besoin
 
-# 3. Frontend (autre terminal)
-cd client
-npm install
-npm run dev              # http://localhost:5173
+# 3. Tables + premier administrateur
+npm run migrate
+npm run create-admin --prefix server
+
+# 4. Lancer l'API (:3000) et l'interface (:5173) ensemble
+npm run dev
 ```
 
-Le serveur Vite redirige `/api` vers le backend, donc pas de souci de CORS en dev.
+Le serveur Vite redirige `/api` vers le backend : pas de souci de CORS en développement.
+
+## Base de données
+
+| Commande (dossier `server/`) | Rôle |
+|---|---|
+| `npm run db:migrate` | Applique les migrations en attente (sauvegarde automatique avant) |
+| `npm run db:status` | État des migrations |
+| `npm run db:new-migration -- nom` | Crée `db/migrations/NNN_nom.sql` |
+| `npm run db:backup` | Sauvegarde immédiate dans `server/backups/` |
+| `npm run db:restore [-- fichier]` | Liste / restaure une sauvegarde (confirmation demandée) |
+
+- **Ne modifiez jamais une migration déjà appliquée** : créez-en une nouvelle (une somme de contrôle détecte les modifications).
+- L'API **refuse de démarrer** si des migrations sont en attente.
+- Sauvegarde **automatique chaque nuit à 2 h**, conservée 14 jours, consultable dans *Paramètres → Sauvegardes*. Copiez-les régulièrement hors de la machine.
+
+## Tests
+
+```bash
+npm test          # serveur (node:test, base gestion_clients_test) + interface (Vitest)
+```
+
+Couverts : authentification, invitations, mot de passe oublié, verrouillage, droits admin/utilisateur, CSRF, CORS, injection SQL, XSS, en-têtes de sécurité, limitation de débit, parcours prospect → client, devis (numérotation, TVA multi-taux, PDF), migrations, et **identité des calculs entre l'aperçu et le PDF**.
+Les tests refusent de tourner sur une base dont le nom ne finit pas par `_test`. Ils sont lancés automatiquement par GitHub Actions à chaque push.
+
+## Mise en production
+
+Voir [`deploy/DEPLOIEMENT.md`](deploy/DEPLOIEMENT.md) : serveur Linux, pm2, nginx + HTTPS (Let's Encrypt), sauvegardes, mises à jour.
+En production, l'API sert aussi l'interface compilée (`npm run build` puis `npm start`) : une seule adresse.
 
 ## API
 

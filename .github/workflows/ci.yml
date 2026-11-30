@@ -1,0 +1,58 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: gestion
+          POSTGRES_PASSWORD: gestion
+          POSTGRES_DB: gestion_clients_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U gestion"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+
+      - name: Installation
+        run: |
+          npm ci --prefix server
+          npm ci --prefix client
+
+      - name: Tests du serveur (API, sécurité, base de données)
+        run: npm test --prefix server
+
+      - name: Tests de l'interface
+        run: npm test --prefix client
+
+      - name: Compilation de l'interface
+        run: npm run build --prefix client
+
+      - name: Audit des dépendances (vulnérabilités élevées)
+        run: |
+          npm audit --omit=dev --audit-level=high --prefix server
+          npm audit --omit=dev --audit-level=high --prefix client

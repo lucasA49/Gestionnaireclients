@@ -2,6 +2,9 @@ import express from 'express'
 import cors from 'cors'
 import helmet from 'helmet'
 import cookieParser from 'cookie-parser'
+import path from 'node:path'
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import routes from './routes/index.js'
 import { notFound, errorHandler } from './middlewares/errorHandler.js'
 import { originCheck, cleanQuery, sanitizeBody, requireJson } from './middlewares/security.js'
@@ -15,17 +18,15 @@ const app = express()
 if (isProd) app.set('trust proxy', 1)
 app.disable('x-powered-by')
 
-// En-têtes de sécurité HTTP (CSP stricte : l'API ne sert que du JSON et des PDF)
-app.use(
+// ======================= API =======================
+const api = express.Router()
+
+// En-têtes de sécurité (CSP minimale : l'API ne sert que du JSON et des PDF)
+api.use(
   helmet({
     contentSecurityPolicy: {
       useDefaults: false,
-      directives: {
-        defaultSrc: ["'none'"],
-        frameAncestors: ["'self'"],
-        baseUri: ["'none'"],
-        formAction: ["'none'"],
-      },
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'self'"], baseUri: ["'none'"], formAction: ["'none'"] },
     },
     crossOriginResourcePolicy: { policy: 'same-origin' },
     referrerPolicy: { policy: 'no-referrer' },
@@ -34,7 +35,7 @@ app.use(
 )
 
 // CORS : uniquement l'interface autorisée, avec cookies
-app.use(
+api.use(
   cors({
     origin: (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)),
     credentials: true,
@@ -44,22 +45,64 @@ app.use(
   }),
 )
 
-app.use('/api', apiLimiter)
-app.use(originCheck) // anti-CSRF
-app.use(requireJson)
-app.use(express.json({ limit: '1mb', strict: true }))
-app.use(cookieParser())
-app.use(cleanQuery) // anti-pollution de paramètres
-app.use(sanitizeBody) // anti-XSS (défense en profondeur)
-app.use(loadSession)
-
+api.use(apiLimiter)
+api.use(originCheck) // anti-CSRF
+api.use(requireJson)
+api.use(express.json({ limit: '1mb', strict: true }))
+api.use(cookieParser())
+api.use(cleanQuery) // anti-pollution de paramètres
+api.use(sanitizeBody) // anti-XSS (défense en profondeur)
+api.use(loadSession)
 // Les réponses de l'API ne doivent jamais être mises en cache (données personnelles)
-app.use('/api', (req, res, next) => {
+api.use((req, res, next) => {
   res.set('Cache-Control', 'no-store')
   next()
 })
+api.use(routes)
+api.use(notFound)
 
-app.use('/api', routes)
+app.use('/api', api)
+
+// =============== Interface (production) ===============
+// En production, l'API sert aussi l'interface compilée : une seule adresse, pas de CORS à gérer.
+const CLIENT_DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist')
+const serveClient = process.env.SERVE_CLIENT ? process.env.SERVE_CLIENT === 'true' : isProd
+
+if (serveClient && existsSync(CLIENT_DIST)) {
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:'],
+          fontSrc: ["'self'"],
+          connectSrc: ["'self'"],
+          frameSrc: ["'self'"],
+          objectSrc: ["'none'"],
+          baseUri: ["'self'"],
+          formAction: ["'self'"],
+          frameAncestors: ["'none'"],
+          ...(isProd ? { upgradeInsecureRequests: [] } : {}),
+        },
+      },
+      referrerPolicy: { policy: 'no-referrer' },
+      strictTransportSecurity: isProd,
+    }),
+  )
+  // Fichiers avec empreinte (assets/) : cache long ; index.html : jamais en cache
+  app.use('/assets', express.static(path.join(CLIENT_DIST, 'assets'), { immutable: true, maxAge: '1y', index: false }))
+  app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }))
+  // Application monopage : toutes les autres routes renvoient index.html
+  app.get('/{*path}', (req, res) => {
+    res.set('Cache-Control', 'no-cache')
+    res.sendFile(path.join(CLIENT_DIST, 'index.html'))
+  })
+} else if (serveClient) {
+  console.warn(`⚠️  Interface non compilée (${CLIENT_DIST} introuvable) : lancez « npm run build » à la racine`)
+}
 
 app.use(notFound)
 app.use(errorHandler)

@@ -1,6 +1,6 @@
 -- ============================================================
 --  Schéma PostgreSQL — Gestionnaire Clients
---  Idempotent : peut être relancé sans risque (npm run db:init)
+--  Migration initiale (idempotente : sans effet sur une base déjà créée)
 -- ============================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";

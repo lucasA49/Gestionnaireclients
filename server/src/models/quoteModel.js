@@ -21,7 +21,7 @@ async function nextNumber(db, prefix) {
   const year = new Date().getFullYear()
   const base = `${prefix}-${year}-`
   const { rows } = await db.query(
-    `SELECT COALESCE(MAX(CAST(SUBSTRING(number FROM $2) AS INTEGER)), 0) + 1 AS n
+    `SELECT COALESCE(MAX(CAST(SUBSTRING(number FROM $2::int) AS INTEGER)), 0) + 1 AS n
      FROM quotes WHERE number LIKE $1`,
     [`${base}%`, base.length + 1],
   )
@@ -109,8 +109,8 @@ export const QuoteModel = {
 
   async setStatus(id, status) {
     const { rows } = await query(
-      `UPDATE quotes SET status = $1,
-              sent_at = CASE WHEN $1 = 'envoye' AND sent_at IS NULL THEN NOW() ELSE sent_at END,
+      `UPDATE quotes SET status = $1::varchar,
+              sent_at = CASE WHEN $1::varchar = 'envoye' AND sent_at IS NULL THEN NOW() ELSE sent_at END,
               updated_at = NOW()
        WHERE id = $2 RETURNING *`,
       [status, id],

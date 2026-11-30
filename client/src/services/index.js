@@ -51,3 +51,9 @@ export const userService = {
   remove: (id) => api.delete(`/users/${id}`),
   passwordLink: (id) => api.post(`/users/${id}/password-link`),
 }
+
+export const backupService = {
+  list: () => api.get('/backups'),
+  create: () => api.post('/backups'),
+  downloadUrl: (file) => `${API_URL}/backups/${encodeURIComponent(file)}`,
+}
