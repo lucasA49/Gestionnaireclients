@@ -27,7 +27,7 @@ function inDays(days) {
  * Enregistre une relance effectuée (canal, date, résultat, notes)
  * et planifie la suivante en une seule action.
  */
-export default function LogInteractionModal({ open, onClose, contact, onSaved }) {
+export default function LogInteractionModal({ open, onClose, contact, onSaved, initial }) {
   const [form, setForm] = useState({})
   const [saving, setSaving] = useState(false)
 
@@ -42,8 +42,10 @@ export default function LogInteractionModal({ open, onClose, contact, onSaved })
         next_follow_up_at: inDays(7),
         next_follow_up_note: '',
         pipeline_stage: contact?.pipeline_stage ?? '',
+        ...initial, // pré-rempli depuis « Écrire un message » (canal, compte rendu)
       })
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, contact])
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e?.target ? e.target.value : e }))
@@ -130,7 +132,7 @@ export default function LogInteractionModal({ open, onClose, contact, onSaved })
                     key={q.days}
                     type="button"
                     onClick={() => setForm((f) => ({ ...f, next_follow_up_at: inDays(q.days) }))}
-                    className="rounded-md bg-white px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-indigo-700"
+                    className="rounded-md bg-surface px-2.5 py-1 text-xs font-medium text-slate-600 ring-1 ring-slate-200 hover:bg-slate-50 hover:text-indigo-700"
                   >
                     {q.label}
                   </button>

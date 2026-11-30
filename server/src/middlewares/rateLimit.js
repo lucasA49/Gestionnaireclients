@@ -45,3 +45,14 @@ export const tokenLimiter = rateLimit({
   skip,
   message: message('Trop de tentatives. Réessayez dans quelques minutes.'),
 })
+
+// Envoi de documents : 60 fichiers / 15 min par utilisateur (évite de remplir le disque par erreur ou par abus)
+export const uploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip,
+  keyGenerator: (req) => req.user?.id ?? ipKeyGenerator(req.ip),
+  message: message("Trop d'envois de fichiers. Réessayez dans quelques minutes."),
+})

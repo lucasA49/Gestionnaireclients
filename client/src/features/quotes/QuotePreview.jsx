@@ -69,7 +69,7 @@ export default function QuotePreview({ form, items, contact, settings, number })
     <div ref={wrapRef} className="relative w-full overflow-hidden" style={{ height: height * scale }}>
       <div
         ref={pageRef}
-        className="absolute top-0 left-0 origin-top-left bg-white text-[12px] leading-snug text-slate-600 shadow-[0_1px_3px_rgba(0,0,0,0.08),0_8px_24px_-8px_rgba(0,0,0,0.12)]"
+        className="theme-fixed absolute top-0 left-0 origin-top-left bg-surface text-[12px] leading-snug text-slate-600 shadow-[0_1px_3px_rgba(0,0,0,0.08),0_8px_24px_-8px_rgba(0,0,0,0.12)]"
         style={{ width: PAGE_W, minHeight: PAGE_H, transform: `scale(${scale})`, fontFamily: 'Helvetica, Arial, sans-serif' }}
       >
         <div className="h-[6px]" style={{ background: accent }} />

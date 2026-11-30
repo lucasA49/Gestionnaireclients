@@ -1,26 +1,39 @@
-import { query, queryOne } from '../config/db.js'
+import { query, queryOne, transaction } from '../config/db.js'
 import { buildInsert, buildUpdate, likeTerm } from '../utils/sql.js'
 
 export const CONTACT_FIELDS = [
-  'kind', 'first_name', 'last_name', 'job_title', 'email', 'phone',
+  'kind', 'owner_id', 'first_name', 'last_name', 'job_title', 'email', 'phone',
   'company', 'company_type', 'sector', 'website', 'siret', 'address', 'postal_code', 'city',
   'source', 'pipeline_stage', 'temperature', 'estimated_value', 'next_follow_up_at', 'next_follow_up_note',
   'client_status', 'contract_type', 'contract_start', 'contract_end', 'contract_amount',
   'billing_frequency', 'auto_renew', 'notice_days', 'notes',
 ]
 
-// Colonnes calculées utiles aux listes : dernière relance + nombre d'échanges.
+// Colonnes calculées utiles aux listes : responsable, dernière relance, nombre d'échanges.
 // (sous-requêtes corrélées : LEFT JOIN LATERAL n'existe pas sur MariaDB)
 const LIST_SELECT = `
   SELECT c.*,
+         u.name AS owner_name,
          (SELECT i.occurred_at FROM interactions i WHERE i.contact_id = c.id ORDER BY i.occurred_at DESC, i.created_at DESC LIMIT 1) AS last_interaction_at,
          (SELECT i.channel     FROM interactions i WHERE i.contact_id = c.id ORDER BY i.occurred_at DESC, i.created_at DESC LIMIT 1) AS last_interaction_channel,
          (SELECT COUNT(*)      FROM interactions i WHERE i.contact_id = c.id) AS interaction_count
   FROM contacts c
+  LEFT JOIN users u ON u.id = c.owner_id
 `
 
+/**
+ * Filtre « responsable » : 'me' (mes contacts), 'none' (non attribués) ou l'identifiant d'un utilisateur.
+ * Ajoute la condition à where / values.
+ */
+function ownerFilter(owner, userId, where, values) {
+  if (!owner) return
+  if (owner === 'none') return where.push('c.owner_id IS NULL')
+  where.push('c.owner_id = ?')
+  values.push(owner === 'me' ? userId : owner)
+}
+
 export const ContactModel = {
-  async findAll({ kind, search, stage, status } = {}) {
+  async findAll({ kind, search, stage, status, owner, userId } = {}) {
     const where = []
     const values = []
     if (kind) {
@@ -35,6 +48,7 @@ export const ContactModel = {
       where.push('c.client_status = ?')
       values.push(status)
     }
+    ownerFilter(owner, userId, where, values)
     if (search) {
       // Collation utf8mb4_unicode_ci : recherche insensible à la casse et aux accents
       const term = likeTerm(search)
@@ -76,12 +90,43 @@ export const ContactModel = {
   },
 
   // Agenda des relances (prospects + clients)
-  async findFollowUps() {
-    return query(`
-      ${LIST_SELECT}
-      WHERE c.next_follow_up_at IS NOT NULL
-        AND (c.kind = 'client' OR c.pipeline_stage <> 'perdu')
-      ORDER BY c.next_follow_up_at ASC, c.id
-    `)
+  async findFollowUps({ owner, userId } = {}) {
+    const where = ['c.next_follow_up_at IS NOT NULL', "(c.kind = 'client' OR c.pipeline_stage <> 'perdu')"]
+    const values = []
+    ownerFilter(owner, userId, where, values)
+    return query(`${LIST_SELECT} WHERE ${where.join(' AND ')} ORDER BY c.next_follow_up_at ASC, c.id`, values)
+  },
+
+  /** Emails déjà présents en base (comparaison insensible à la casse grâce à la collation) */
+  async existingEmails(emails) {
+    if (!emails.length) return new Set()
+    const rows = []
+    for (let i = 0; i < emails.length; i += 500) {
+      const chunk = emails.slice(i, i + 500)
+      rows.push(...(await query(`SELECT email FROM contacts WHERE email IN (${chunk.map(() => '?').join(', ')})`, chunk)))
+    }
+    return new Set(rows.map((r) => r.email.toLowerCase()))
+  },
+
+  /** Import en masse : tout ou rien (transaction) */
+  async createMany(rows) {
+    return transaction(async (db) => {
+      for (const row of rows) await db.query(buildInsert('contacts', row))
+      return rows.length
+    })
+  },
+
+  /** Recherche globale (palette Ctrl+K) */
+  async search(term, limit = 8) {
+    const t = likeTerm(term)
+    return query(
+      `SELECT c.id, c.kind, c.first_name, c.last_name, c.company, c.email, c.city, c.pipeline_stage, c.client_status
+       FROM contacts c
+       WHERE c.first_name LIKE ? OR c.last_name LIKE ? OR CONCAT(c.first_name, ' ', c.last_name) LIKE ?
+          OR c.company LIKE ? OR c.email LIKE ? OR c.phone LIKE ? OR c.city LIKE ?
+       ORDER BY (c.company LIKE ? OR c.last_name LIKE ?) DESC, c.updated_at DESC, c.id
+       LIMIT ?`,
+      [t, t, t, t, t, t, t, likeTerm(term).slice(1), likeTerm(term).slice(1), Number(limit)],
+    )
   },
 }

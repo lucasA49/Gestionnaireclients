@@ -1,6 +1,13 @@
 @import "tailwindcss";
+@import "./theme-dark.css";
+
+/* dark: = mode sombre activé par la classe .dark sur <html> (choix de l'utilisateur ou du système) */
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
+  /* Fond des cartes, fenêtres et champs : blanc en mode clair, bleu nuit en mode sombre */
+  --color-surface: #fff;
+
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
 
   --animate-fade-in: fade-in 150ms ease-out;
@@ -32,6 +39,10 @@
     -webkit-text-size-adjust: 100%;
     overscroll-behavior-y: none;
   }
+  /* Transition douce lors du changement de thème (désactivée pendant le chargement : voir theme.js) */
+  html.theme-transition, html.theme-transition * {
+    transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease !important;
+  }
   ::selection {
     @apply bg-indigo-100 text-indigo-900;
   }
@@ -39,6 +50,13 @@
   a, button, [role="button"] {
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
+  }
+  /* Calendriers et listes déroulantes natives lisibles en mode sombre */
+  .dark input, .dark select, .dark textarea {
+    color-scheme: dark;
+  }
+  .dark ::selection {
+    @apply bg-indigo-500/40 text-white;
   }
   input[type="number"]::-webkit-inner-spin-button {
     -webkit-appearance: none;

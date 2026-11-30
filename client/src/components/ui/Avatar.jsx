@@ -23,7 +23,7 @@ export default function Avatar({ contact, size = 'md', className }) {
   return (
     <div
       className={cn(
-        'flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-semibold text-white ring-2 ring-white',
+        'flex shrink-0 items-center justify-center rounded-full bg-gradient-to-br font-semibold text-white ring-2 ring-surface',
         color,
         sizes[size],
         className,

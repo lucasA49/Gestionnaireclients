@@ -130,7 +130,7 @@ function CreateUserModal({ open, onClose, onCreated }) {
                   key={r.value}
                   type="button"
                   onClick={() => set('role')(r.value)}
-                  className={`rounded-xl p-3 text-left ring-1 transition ${form.role === r.value ? 'bg-indigo-50 ring-2 ring-indigo-500' : 'bg-white ring-slate-200 hover:bg-slate-50'}`}
+                  className={`rounded-xl p-3 text-left ring-1 transition ${form.role === r.value ? 'bg-indigo-50 ring-2 ring-indigo-500' : 'bg-surface ring-slate-200 hover:bg-slate-50'}`}
                 >
                   <p className="flex items-center gap-1.5 text-sm font-medium text-slate-900">
                     {r.value === 'admin' && <Shield className="size-3.5 text-indigo-500" />}

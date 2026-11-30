@@ -7,6 +7,11 @@ import { pick, required, assertUuid } from '../utils/validate.js'
 import { buildQuotePdf } from '../services/pdfService.js'
 import { isMailConfigured, sendMail } from '../services/mailService.js'
 import { today, addDays } from '../utils/dates.js'
+import { log, contactLabel } from '../services/activityService.js'
+import { QUOTE_STATUS_LABELS } from '../config/labels.js'
+
+const quoteLog = (req, action, quote, details) =>
+  log(req, { action, entity_type: 'quote', entity_id: quote.id, contact_id: quote.contact_id, label: contactLabel(quote), details: [quote.number, details].filter(Boolean).join(' · ') })
 
 const ENUM_MAP = { status: 'quote_status' }
 
@@ -64,7 +69,9 @@ export const quoteController = {
     data.valid_until ??= addDays(data.issue_date, settings.quote_validity_days)
     data.terms ??= settings.default_terms
     const id = await QuoteModel.create(data, items, { prefix: settings.quote_prefix, vatExempt: settings.vat_exempt })
-    res.status(201).json(await QuoteModel.findById(id))
+    const quote = await QuoteModel.findById(id)
+    await quoteLog(req, 'quote.create', quote)
+    res.status(201).json(quote)
   },
 
   async update(req, res) {
@@ -73,14 +80,18 @@ export const quoteController = {
     const data = pick(req.body, QUOTE_FIELDS, ENUM_MAP)
     const items = parseItems(req.body.items)
     await QuoteModel.update(req.params.id, data, items, { vatExempt: settings.vat_exempt })
-    res.json(await QuoteModel.findById(req.params.id))
+    const quote = await QuoteModel.findById(req.params.id)
+    await quoteLog(req, 'quote.update', quote)
+    res.json(quote)
   },
 
   async setStatus(req, res) {
-    await findOr404(req.params.id)
+    const quote = await findOr404(req.params.id)
     const { status } = pick(req.body, ['status'], ENUM_MAP)
     required({ status }, ['status'])
-    res.json(await QuoteModel.setStatus(req.params.id, status))
+    const updated = await QuoteModel.setStatus(req.params.id, status)
+    if (status !== quote.status) await quoteLog(req, 'quote.status', quote, `${QUOTE_STATUS_LABELS[quote.status]} → ${QUOTE_STATUS_LABELS[status]}`)
+    res.json(updated)
   },
 
   async duplicate(req, res) {
@@ -100,12 +111,15 @@ export const quoteController = {
       quote.items,
       { prefix: settings.quote_prefix, vatExempt: settings.vat_exempt },
     )
-    res.status(201).json(await QuoteModel.findById(id))
+    const copy = await QuoteModel.findById(id)
+    await quoteLog(req, 'quote.create', copy, `copie de ${quote.number}`)
+    res.status(201).json(copy)
   },
 
   async remove(req, res) {
-    await findOr404(req.params.id)
+    const quote = await findOr404(req.params.id)
     await QuoteModel.remove(req.params.id)
+    await quoteLog(req, 'quote.delete', quote)
     res.status(204).end()
   },
 
@@ -138,7 +152,9 @@ export const quoteController = {
       channel: 'email',
       outcome: null,
       notes: `Devis ${quote.number} envoyé à ${to}`,
+      user_id: req.user.id,
     })
+    await quoteLog(req, 'quote.send', quote, `envoyé à ${to}`)
     res.json(updated)
   },
 }

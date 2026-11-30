@@ -48,10 +48,17 @@ export const authController = {
     res.json(await UserModel.findById(req.user.id))
   },
 
+  // Profil : nom et préférence du récapitulatif quotidien par email (champs facultatifs)
   async updateMe(req, res) {
-    const name = typeof req.body.name === 'string' ? req.body.name.trim().slice(0, 150) : ''
-    if (!name) throw new HttpError(400, 'Le nom est obligatoire')
-    res.json(await UserModel.update(req.user.id, { name }))
+    const changes = {}
+    if (req.body.name !== undefined) {
+      const name = typeof req.body.name === 'string' ? req.body.name.trim().slice(0, 150) : ''
+      if (!name) throw new HttpError(400, 'Le nom est obligatoire')
+      changes.name = name
+    }
+    if (req.body.digest_enabled !== undefined) changes.digest_enabled = Boolean(req.body.digest_enabled)
+    if (!Object.keys(changes).length) throw new HttpError(400, 'Aucune modification')
+    res.json(await UserModel.update(req.user.id, changes))
   },
 
   // Changement de mot de passe : demande l'ancien, déconnecte les autres appareils

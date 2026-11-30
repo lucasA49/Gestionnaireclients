@@ -1,5 +1,5 @@
 import { query, queryOne, transaction } from '../config/db.js'
-import { buildInsert, newId } from '../utils/sql.js'
+import { buildInsert, newId, likeTerm } from '../utils/sql.js'
 import { currentYear } from '../utils/dates.js'
 import { computeTotals } from '../utils/totals.js'
 
@@ -102,19 +102,32 @@ export const QuoteModel = {
     })
   },
 
-  // Passer à « envoyé » mémorise la date du premier envoi
+  // Passer à « envoyé » mémorise la date du premier envoi ; « accepté », la date de signature
   async setStatus(id, status) {
     await query(
-      `UPDATE quotes SET status = ?,
+      `UPDATE quotes SET
               sent_at = CASE WHEN ? = 'envoye' AND sent_at IS NULL THEN NOW(3) ELSE sent_at END,
+              accepted_at = CASE WHEN ? = 'accepte' THEN COALESCE(CASE WHEN status = 'accepte' THEN accepted_at END, NOW(3)) ELSE NULL END,
+              status = ?,
               updated_at = NOW(3)
        WHERE id = ?`,
-      [status, status, id],
+      [status, status, status, id],
     )
     return queryOne('SELECT * FROM quotes WHERE id = ?', [id])
   },
 
   async remove(id) {
     return (await query('DELETE FROM quotes WHERE id = ?', [id])).affectedRows > 0
+  },
+
+  /** Recherche globale (palette Ctrl+K) : numéro, titre, entreprise ou nom du contact */
+  async search(term, limit = 6) {
+    const t = likeTerm(term)
+    return query(
+      `${LIST_SELECT}
+       WHERE q.\`number\` LIKE ? OR q.title LIKE ? OR c.company LIKE ? OR c.last_name LIKE ? OR c.first_name LIKE ?
+       ORDER BY q.created_at DESC, q.id LIMIT ?`,
+      [t, t, t, t, t, Number(limit)],
+    )
   },
 }

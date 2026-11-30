@@ -11,6 +11,7 @@ import { settingsService } from '../services/index.js'
 import { VAT_RATES } from '../lib/constants.js'
 import BackupsCard from '../features/settings/BackupsCard.jsx'
 import EmailCard from '../features/settings/EmailCard.jsx'
+import AlertsCard from '../features/settings/AlertsCard.jsx'
 
 const LEGAL_FORMS = ['Micro-entreprise', 'EI', 'EURL', 'SASU', 'SAS', 'SARL', 'SA', 'Association'].map((v) => ({ value: v, label: v }))
 
@@ -118,10 +119,10 @@ export default function Settings() {
             </Field>
             <Field label="Couleur des devis" className="sm:col-span-3">
               <div className="flex items-center gap-3">
-                <input type="color" value={form.accent_color || '#4f46e5'} onChange={set('accent_color')} className="h-9 w-14 cursor-pointer rounded-lg border-0 bg-white p-1 ring-1 ring-slate-200" />
+                <input type="color" value={form.accent_color || '#4f46e5'} onChange={set('accent_color')} className="h-9 w-14 cursor-pointer rounded-lg border-0 bg-surface p-1 ring-1 ring-slate-200" />
                 <div className="flex gap-1.5">
                   {['#4f46e5', '#0ea5e9', '#059669', '#e11d48', '#0f172a', '#d97706'].map((c) => (
-                    <button key={c} type="button" onClick={() => set('accent_color')(c)} className="size-7 rounded-full ring-2 ring-white ring-offset-1 ring-offset-slate-200 transition hover:scale-110" style={{ background: c }} aria-label={c} />
+                    <button key={c} type="button" onClick={() => set('accent_color')(c)} className="size-7 rounded-full ring-2 ring-surface ring-offset-1 ring-offset-slate-200 transition hover:scale-110" style={{ background: c }} aria-label={c} />
                   ))}
                 </div>
               </div>
@@ -149,6 +150,7 @@ export default function Settings() {
         </div>
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
+        <AlertsCard form={form} set={set} mailConfigured={data.mail_configured} />
         <BackupsCard />
       </div>
     </form>

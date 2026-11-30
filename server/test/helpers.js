@@ -21,7 +21,7 @@ export async function resetDatabase() {
   const conn = await openConnection()
   try {
     await conn.query('SET FOREIGN_KEY_CHECKS = 0')
-    for (const t of ['quote_items', 'quotes', 'interactions', 'contacts', 'password_tokens', 'sessions', 'users', 'settings']) {
+    for (const t of ['quote_items', 'quotes', 'interactions', 'documents', 'contacts', 'activity_log', 'alerts_sent', 'catalog_items', 'message_templates', 'password_tokens', 'sessions', 'users', 'settings']) {
       await conn.query(`TRUNCATE TABLE \`${t}\``)
     }
     await conn.query('SET FOREIGN_KEY_CHECKS = 1')

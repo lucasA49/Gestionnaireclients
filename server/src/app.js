@@ -40,7 +40,7 @@ api.use(
     origin: (origin, cb) => cb(null, !origin || allowedOrigins.includes(origin)),
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type'],
+    allowedHeaders: ['Content-Type', 'X-File-Name'],
     maxAge: 600,
   }),
 )
@@ -48,7 +48,10 @@ api.use(
 api.use(apiLimiter)
 api.use(originCheck) // anti-CSRF
 api.use(requireJson)
-api.use(express.json({ limit: '1mb', strict: true }))
+// Corps JSON : 1 Mo, sauf l'import de contacts (jusqu'à 2 000 lignes)
+const json = express.json({ limit: '1mb', strict: true })
+const bigJson = express.json({ limit: '8mb', strict: true })
+api.use((req, res, next) => (req.path === '/contacts/import' ? bigJson : json)(req, res, next))
 api.use(cookieParser())
 api.use(cleanQuery) // anti-pollution de paramètres
 api.use(sanitizeBody) // anti-XSS (défense en profondeur)
@@ -81,6 +84,8 @@ if (serveClient && existsSync(CLIENT_DIST)) {
           fontSrc: ["'self'"],
           connectSrc: ["'self'"],
           frameSrc: ["'self'"],
+          workerSrc: ["'self'"],
+          manifestSrc: ["'self'"],
           objectSrc: ["'none'"],
           baseUri: ["'self'"],
           formAction: ["'self'"],
@@ -94,7 +99,8 @@ if (serveClient && existsSync(CLIENT_DIST)) {
   )
   // Fichiers avec empreinte (assets/) : cache long ; index.html : jamais en cache
   app.use('/assets', express.static(path.join(CLIENT_DIST, 'assets'), { immutable: true, maxAge: '1y', index: false }))
-  app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h' }))
+  // Application installable (PWA) : le service worker et le manifeste doivent toujours être frais
+  app.use(express.static(CLIENT_DIST, { index: false, maxAge: '1h', setHeaders: (res, file) => /(sw\.js|manifest\.webmanifest)$/.test(file) && res.set('Cache-Control', 'no-cache') }))
   // Application monopage : toutes les autres routes renvoient index.html
   app.get('/{*path}', (req, res) => {
     res.set('Cache-Control', 'no-cache')

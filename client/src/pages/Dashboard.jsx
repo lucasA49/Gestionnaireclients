@@ -72,7 +72,7 @@ export default function Dashboard() {
       {urgent > 0 && (
         <Link
           to="/relances"
-          className="mb-6 flex items-center gap-3 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-white px-4 py-3 text-sm transition hover:border-amber-300"
+          className="mb-6 flex items-center gap-3 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-surface px-4 py-3 text-sm transition hover:border-amber-300"
         >
           <div className="flex size-8 items-center justify-center rounded-lg bg-amber-100">
             <BellRing className="size-4 text-amber-700" />

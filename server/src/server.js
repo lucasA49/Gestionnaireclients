@@ -5,6 +5,7 @@ import { checkEnv } from './config/env.js'
 import { migrationStatus, runMigrations } from './db/migrator.js'
 import { scheduleDailyBackup, createBackup, pruneBackups, BACKUP_DIR } from './services/backupService.js'
 import { bootstrapAdmin } from './services/bootstrapService.js'
+import { scheduleAlerts } from './services/alertService.js'
 
 // ---------------------------------------------------------------
 //  Point d'entrée du serveur.
@@ -58,7 +59,7 @@ async function startupBackup() {
   }
 }
 
-// 3. Démarrage + 4. sauvegarde quotidienne + 5. arrêt propre
+// 3. Démarrage + 4. sauvegarde et alertes quotidiennes + 5. arrêt propre
 function startServer() {
   const server = app.listen(PORT, (err) => {
     if (err) {
@@ -69,6 +70,7 @@ function startServer() {
   })
 
   const stopBackups = scheduleDailyBackup()
+  const stopAlerts = scheduleAlerts() // récapitulatif quotidien par email (relances, contrats, devis)
 
   // Arrêt propre : on termine les requêtes en cours avant de fermer la base
   let stopping = false
@@ -77,6 +79,7 @@ function startServer() {
     stopping = true
     console.log(`\n${signal} reçu : arrêt en cours…`)
     stopBackups?.()
+    stopAlerts?.()
     const force = setTimeout(() => process.exit(1), 10_000).unref()
     server.close(async () => {
       await pool.end().catch(() => {})

@@ -1,7 +1,15 @@
 import { SettingsModel, SETTINGS_FIELDS } from '../models/settingsModel.js'
 import { isMailConfigured, sendMail } from '../services/mailService.js'
 import { HttpError } from '../middlewares/errorHandler.js'
-import { pick } from '../utils/validate.js'
+import { pick, optionalNumber } from '../utils/validate.js'
+import { sendDigestPreview } from '../services/alertService.js'
+
+// Bornes des réglages numériques
+const NUMBERS = {
+  alert_hour: { min: 0, max: 23 },
+  contract_alert_days: { min: 1, max: 365 },
+  quote_reminder_days: { min: 1, max: 90 },
+}
 
 export const settingsController = {
   async show(req, res) {
@@ -10,6 +18,14 @@ export const settingsController = {
 
   async update(req, res) {
     const data = pick(req.body, SETTINGS_FIELDS)
+    for (const [f, opts] of Object.entries(NUMBERS)) {
+      const n = optionalNumber(data[f], f, opts)
+      if (n === undefined) continue
+      if (n === null || !Number.isInteger(n)) throw new HttpError(400, `Valeur invalide pour « ${f} »`)
+      data[f] = n
+    }
+    if ('alerts_enabled' in data) data.alerts_enabled = Boolean(data.alerts_enabled)
+    delete data.last_digest_on
     res.json({ ...(await SettingsModel.update(data)), mail_configured: isMailConfigured() })
   },
 
@@ -26,5 +42,17 @@ export const settingsController = {
       throw new HttpError(502, err.message)
     }
     res.json({ message: `Email de test envoyé à ${req.user.email}` })
+  },
+
+  // Envoie tout de suite à l'administrateur connecté un aperçu du récapitulatif quotidien
+  async testDigest(req, res) {
+    if (!isMailConfigured()) throw new HttpError(400, 'Envoi non configuré : renseignez les variables SMTP_* puis redémarrez l’API')
+    let counts
+    try {
+      counts = await sendDigestPreview(req.user)
+    } catch (err) {
+      throw new HttpError(502, err.message)
+    }
+    res.json({ message: `Aperçu envoyé à ${req.user.email}`, ...counts })
   },
 }

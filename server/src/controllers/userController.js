@@ -17,6 +17,11 @@ async function findOr404(id) {
 
 // Gestion des comptes : réservé aux administrateurs (voir routes)
 export const userController = {
+  // Annuaire accessible à tous les connectés : uniquement id, nom et rôle (pas d'email)
+  async directory(req, res) {
+    res.json(await UserModel.directory())
+  },
+
   async list(req, res) {
     res.json(await UserModel.findAll())
   },

@@ -55,7 +55,7 @@ export default function ProspectKanban({ prospects, onChange }) {
                 <div className="flex items-center gap-2">
                   <span className={cn('size-2 rounded-full', stage.dot)} />
                   <span className="text-[13px] font-semibold text-slate-800">{stage.label}</span>
-                  <span className="rounded-md bg-white px-1.5 text-xs font-medium text-slate-500 ring-1 ring-slate-200 tabular-nums">{items.length}</span>
+                  <span className="rounded-md bg-surface px-1.5 text-xs font-medium text-slate-500 ring-1 ring-slate-200 tabular-nums">{items.length}</span>
                 </div>
                 <span className="text-xs font-medium text-slate-500 tabular-nums">{moneyShort(total)}</span>
               </div>
@@ -73,7 +73,7 @@ export default function ProspectKanban({ prospects, onChange }) {
                       setOverStage(null)
                     }}
                     className={cn(
-                      'group rounded-lg bg-white shadow-xs ring-1 ring-slate-200 transition hover:shadow-md hover:ring-slate-300 pointer-fine:cursor-grab pointer-fine:active:cursor-grabbing',
+                      'group rounded-lg bg-surface shadow-xs ring-1 ring-slate-200 transition hover:shadow-md hover:ring-slate-300 pointer-fine:cursor-grab pointer-fine:active:cursor-grabbing',
                       dragId === p.id && 'opacity-40',
                     )}
                   >

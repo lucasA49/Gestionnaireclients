@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   ArrowLeft, Mail, Phone, Globe, Pencil, Trash2, FilePlus2, PartyPopper, BellPlus, Building2, MapPin,
-  Briefcase, CalendarClock, History, FileText, Target, Hash, Tag, Euro, Repeat, StickyNote, X,
+  Briefcase, CalendarClock, History, FileText, Target, Hash, Tag, Euro, Repeat, StickyNote, X, MessageSquareText, Paperclip, Activity,
+  UserRound,
 } from 'lucide-react'
 import Button from '../components/ui/Button.jsx'
 import { Card, CardHeader, InfoList } from '../components/ui/Card.jsx'
@@ -18,6 +19,11 @@ import {
 import ContactFormModal from '../features/contacts/ContactFormModal.jsx'
 import LogInteractionModal from '../features/contacts/LogInteractionModal.jsx'
 import ConvertModal from '../features/contacts/ConvertModal.jsx'
+import ComposeModal from '../features/templates/ComposeModal.jsx'
+import DocumentsPanel from '../features/documents/DocumentsPanel.jsx'
+import ActivityFeed from '../features/activity/ActivityFeed.jsx'
+import OwnerSelect from '../features/contacts/OwnerSelect.jsx'
+import { Spinner } from '../components/ui/States.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { contactService } from '../services/index.js'
 import { COMPANY_TYPES, SOURCES, CONTRACT_TYPES, BILLING, CHANNELS } from '../lib/constants.js'
@@ -33,7 +39,7 @@ function Timeline({ interactions, onDelete }) {
       {interactions.map((i, idx) => (
         <li key={i.id} className="group relative flex gap-4 pb-6 last:pb-0">
           {idx < interactions.length - 1 && <span className="absolute top-9 bottom-0 left-[17px] w-px bg-slate-200" />}
-          <div className="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full bg-white ring-1 ring-slate-200">
+          <div className="relative z-10 flex size-9 shrink-0 items-center justify-center rounded-full bg-surface ring-1 ring-slate-200">
             <ChannelIcon channel={i.channel} className="size-4 text-indigo-500" />
           </div>
           <div className="min-w-0 flex-1 pt-1">
@@ -42,10 +48,11 @@ function Timeline({ interactions, onDelete }) {
               <OutcomeBadge outcome={i.outcome} />
               <span className="text-xs text-slate-400" title={dateTime(i.occurred_at)}>
                 {dateTime(i.occurred_at)} · {relativeDay(i.occurred_at).toLowerCase()}
+                {i.user_name && <> · par {i.user_name}</>}
               </span>
               <button
                 onClick={() => onDelete(i)}
-                className="ml-auto rounded p-1 text-slate-300 opacity-0 transition group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600"
+                className="ml-auto rounded p-1 text-slate-300 transition pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600"
                 aria-label="Supprimer"
               >
                 <X className="size-3.5" />
@@ -95,8 +102,10 @@ export default function ContactDetail() {
   const navigate = useNavigate()
   const confirm = useConfirm()
   const [tab, setTab] = useState('history')
-  const [modal, setModal] = useState(null) // 'edit' | 'log' | 'convert'
+  const [modal, setModal] = useState(null) // 'edit' | 'log' | 'convert' | 'compose'
+  const [logInitial, setLogInitial] = useState(null)
   const { data: c, loading, error, reload } = useFetch(() => contactService.get(id), [id])
+  const activity = useFetch(() => (tab === 'activity' ? contactService.activity(id) : Promise.resolve(null)), [id, tab])
 
   if (loading) return <PageLoader />
   if (error) return <ErrorState error={error} onRetry={reload} />
@@ -144,7 +153,7 @@ export default function ContactDetail() {
       {/* En-tête */}
       <Card className="mb-6 overflow-hidden">
         <div className="h-14 bg-gradient-to-r from-indigo-500/15 via-violet-500/10 to-sky-500/15" />
-        <div className="flex flex-col gap-4 px-4 pb-4 sm:px-6 sm:pb-5 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col gap-4 px-4 pb-4 sm:px-6 sm:pb-5 2xl:flex-row 2xl:items-end 2xl:justify-between">
           <div className="flex items-start gap-4">
             <Avatar contact={c} size="lg" className="-mt-7 ring-4" />
             <div className="min-w-0 pt-3">
@@ -172,6 +181,7 @@ export default function ContactDetail() {
           </div>
           <div className="flex flex-wrap gap-2">
             <Button variant="primary" icon={BellPlus} onClick={() => setModal('log')} className="w-full sm:w-auto">Enregistrer une relance</Button>
+            <Button icon={MessageSquareText} onClick={() => setModal('compose')} className="flex-1 sm:flex-none">Écrire</Button>
             <Button icon={FilePlus2} to={`/devis/nouveau?contact=${c.id}`} className="flex-1 sm:flex-none">Devis</Button>
             {isProspect && (
               <Button variant="success" icon={PartyPopper} onClick={() => setModal('convert')} className="flex-1 sm:flex-none">
@@ -186,16 +196,16 @@ export default function ContactDetail() {
       </Card>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <div className="space-y-6 xl:col-span-2">
+        <div className="min-w-0 space-y-6 xl:col-span-2">
           {/* Prochaine relance (mobile : empilé ; desktop : sur une ligne) */}
           <div
             className={cn(
               'rounded-xl border p-4 sm:flex sm:flex-wrap sm:items-center sm:gap-4 sm:px-5',
-              overdue ? 'border-rose-200 bg-rose-50/60' : c.next_follow_up_at ? 'border-indigo-100 bg-indigo-50/50' : 'border-dashed border-slate-300 bg-white',
+              overdue ? 'border-rose-200 bg-rose-50/60' : c.next_follow_up_at ? 'border-indigo-100 bg-indigo-50/50' : 'border-dashed border-slate-300 bg-surface',
             )}
           >
             <div className="flex min-w-0 flex-1 items-start gap-3 sm:items-center sm:gap-4">
-              <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', overdue ? 'bg-rose-100' : 'bg-white ring-1 ring-indigo-100')}>
+              <div className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', overdue ? 'bg-rose-100' : 'bg-surface ring-1 ring-indigo-100')}>
                 <CalendarClock className={cn('size-5', overdue ? 'text-rose-600' : 'text-indigo-500')} />
               </div>
               <div className="min-w-0 flex-1">
@@ -223,20 +233,33 @@ export default function ContactDetail() {
 
           <Card>
             <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3 sm:px-5">
-              <Segmented
-                value={tab}
-                onChange={setTab}
-                options={[
-                  { value: 'history', label: 'Historique', icon: History, count: c.interactions.length },
-                  { value: 'quotes', label: 'Devis', icon: FileText, count: c.quotes.length },
-                ]}
-              />
+              <div className="scrollbar-thin -mx-1 overflow-x-auto px-1">
+                <Segmented
+                  value={tab}
+                  onChange={setTab}
+                  options={[
+                    { value: 'history', label: 'Historique', icon: History, count: c.interactions.length },
+                    { value: 'quotes', label: 'Devis', icon: FileText, count: c.quotes.length },
+                    { value: 'documents', label: 'Documents', icon: Paperclip, count: c.documents.length },
+                    { value: 'activity', label: 'Activité', icon: Activity },
+                  ]}
+                />
+              </div>
             </div>
-            {tab === 'history' ? <Timeline interactions={c.interactions} onDelete={deleteInteraction} /> : <QuotesList quotes={c.quotes} contactId={c.id} />}
+            {tab === 'history' && <Timeline interactions={c.interactions} onDelete={deleteInteraction} />}
+            {tab === 'quotes' && <QuotesList quotes={c.quotes} contactId={c.id} />}
+            {tab === 'documents' && <DocumentsPanel contactId={c.id} documents={c.documents} onChange={reload} />}
+            {tab === 'activity' && (activity.data ? <ActivityFeed items={activity.data} /> : <div className="flex justify-center py-10"><Spinner /></div>)}
           </Card>
         </div>
 
-        <div className="space-y-6">
+        <div className="min-w-0 space-y-6">
+          <Card>
+            <CardHeader icon={UserRound} title="Responsable" description="Qui suit ce contact" />
+            <div className="p-4 sm:px-5">
+              <OwnerSelect contact={c} onChanged={reload} />
+            </div>
+          </Card>
           {isProspect ? (
             <Card>
               <CardHeader icon={Target} title="Prospection" />
@@ -289,7 +312,25 @@ export default function ContactDetail() {
       </div>
 
       <ContactFormModal open={modal === 'edit'} onClose={() => setModal(null)} contact={c} onSaved={reload} />
-      <LogInteractionModal open={modal === 'log'} onClose={() => setModal(null)} contact={c} onSaved={reload} />
+      <LogInteractionModal
+        open={modal === 'log'}
+        onClose={() => {
+          setModal(null)
+          setLogInitial(null)
+        }}
+        contact={c}
+        initial={logInitial}
+        onSaved={reload}
+      />
+      <ComposeModal
+        open={modal === 'compose'}
+        onClose={() => setModal(null)}
+        contact={c}
+        onLog={(initial) => {
+          setLogInitial(initial)
+          setModal('log')
+        }}
+      />
       <ConvertModal open={modal === 'convert'} onClose={() => setModal(null)} contact={c} onSaved={reload} />
     </>
   )

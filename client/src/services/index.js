@@ -1,4 +1,4 @@
-import { api, API_URL } from './api.js'
+import { api, API_URL, uploadFile } from './api.js'
 
 export const contactService = {
   list: (params) => api.get('/contacts', params),
@@ -9,7 +9,47 @@ export const contactService = {
   convert: (id, data) => api.post(`/contacts/${id}/convert`, data),
   addInteraction: (id, data) => api.post(`/contacts/${id}/interactions`, data),
   removeInteraction: (interactionId) => api.delete(`/interactions/${interactionId}`),
-  followUps: () => api.get('/contacts/follow-ups'),
+  followUps: (params) => api.get('/contacts/follow-ups', params),
+  import: (data) => api.post('/contacts/import', data),
+  activity: (id) => api.get(`/contacts/${id}/activity`),
+}
+
+export const documentService = {
+  list: (contactId) => api.get(`/contacts/${contactId}/documents`),
+  upload: (contactId, file, { category, onProgress } = {}) =>
+    uploadFile(`/contacts/${contactId}/documents${category ? `?category=${encodeURIComponent(category)}` : ''}`, file, onProgress),
+  remove: (id) => api.delete(`/documents/${id}`),
+  url: (id, inline = false) => `${API_URL}/documents/${id}${inline ? '?inline=1' : ''}`,
+}
+
+export const catalogService = {
+  list: (all = false) => api.get('/catalog', all ? { all: 1 } : undefined),
+  create: (data) => api.post('/catalog', data),
+  update: (id, data) => api.put(`/catalog/${id}`, data),
+  remove: (id) => api.delete(`/catalog/${id}`),
+}
+
+export const templateService = {
+  list: () => api.get('/templates'),
+  create: (data) => api.post('/templates', data),
+  update: (id, data) => api.put(`/templates/${id}`, data),
+  remove: (id) => api.delete(`/templates/${id}`),
+}
+
+export const searchService = {
+  search: (q) => api.get('/search', { q }),
+}
+
+export const statsService = {
+  get: (months) => api.get('/stats', { months }),
+}
+
+export const activityService = {
+  list: (params) => api.get('/activity', params),
+}
+
+export const teamService = {
+  list: () => api.get('/team'),
 }
 
 export const quoteService = {
@@ -28,6 +68,7 @@ export const settingsService = {
   get: () => api.get('/settings'),
   update: (data) => api.put('/settings', data),
   testEmail: () => api.post('/settings/test-email'),
+  digestPreview: () => api.post('/me/digest-preview'),
 }
 
 export const dashboardService = {

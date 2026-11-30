@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Plus, Search, Users, Building2, Repeat, CalendarClock } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
@@ -10,6 +11,8 @@ import DataTable from '../components/DataTable.jsx'
 import { PageLoader, ErrorState, EmptyState } from '../components/ui/States.jsx'
 import { ClientStatusBadge, ContractEndBadge, FollowUpBadge } from '../features/contacts/badges.jsx'
 import ContactFormModal from '../features/contacts/ContactFormModal.jsx'
+import ImportModal from '../features/contacts/ImportModal.jsx'
+import { OwnerFilter, ImportExportMenu } from '../features/contacts/ListTools.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { contactService } from '../services/index.js'
 import { CONTRACT_TYPES, BILLING, COMPANY_TYPES } from '../lib/constants.js'
@@ -35,8 +38,18 @@ function Stat({ icon: Icon, label, value }) {
 export default function Clients() {
   const [search, setSearch] = useState('')
   const [status, setStatus] = useState('')
-  const [showForm, setShowForm] = useState(false)
-  const { data, loading, error, reload } = useFetch(() => contactService.list({ kind: 'client' }), [])
+  const [params, setParams] = useSearchParams()
+  const [owner, setOwner] = useState('')
+  const [showForm, setShowForm] = useState(params.get('new') === '1')
+  const [showImport, setShowImport] = useState(false)
+  const { data, loading, error, reload } = useFetch(() => contactService.list({ kind: 'client', owner }), [owner])
+
+  useEffect(() => {
+    if (params.get('new') === '1') {
+      params.delete('new')
+      setParams(params, { replace: true })
+    }
+  }, [params, setParams])
 
   const clients = useMemo(() => data ?? [], [data])
   const filtered = useMemo(() => {
@@ -113,9 +126,12 @@ export default function Clients() {
         title="Clients"
         description="Portefeuille clients, contrats et échéances"
         actions={
-          <Button variant="primary" icon={Plus} onClick={() => setShowForm(true)}>
-            Nouveau client
-          </Button>
+          <>
+            <ImportExportMenu kind="client" rows={filtered} onImport={() => setShowImport(true)} />
+            <Button variant="primary" icon={Plus} onClick={() => setShowForm(true)}>
+              Nouveau client
+            </Button>
+          </>
         }
       />
 
@@ -138,8 +154,11 @@ export default function Clients() {
             { value: 'resilie', label: 'Résiliés', count: count('resilie') },
           ]}
         />
-        <div className="sm:w-72">
-          <Input icon={Search} placeholder="Rechercher un client…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <div className="flex gap-2">
+          <OwnerFilter value={owner} onChange={setOwner} className="w-40 shrink-0 sm:w-48" />
+          <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">
+            <Input icon={Search} placeholder="Rechercher un client…" value={search} onChange={(e) => setSearch(e.target.value)} />
+          </div>
         </div>
       </div>
 
@@ -189,6 +208,7 @@ export default function Clients() {
       )}
 
       <ContactFormModal open={showForm} onClose={() => setShowForm(false)} kind="client" onSaved={reload} />
+      <ImportModal open={showImport} onClose={() => setShowImport(false)} kind="client" onImported={reload} />
     </>
   )
 }

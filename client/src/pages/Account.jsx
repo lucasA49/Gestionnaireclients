@@ -1,11 +1,14 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { UserRound, KeyRound, ShieldCheck, Save } from 'lucide-react'
+import { UserRound, KeyRound, ShieldCheck, Save, Palette, BellRing, Smartphone, Download } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
 import { Card, CardHeader } from '../components/ui/Card.jsx'
 import Badge from '../components/ui/Badge.jsx'
-import { Field, Input } from '../components/ui/Form.jsx'
+import { Field, Input, Toggle } from '../components/ui/Form.jsx'
+import { ThemeSwitch } from '../layouts/AppLayout.jsx'
+import InstallModal from '../features/pwa/InstallModal.jsx'
+import { useInstall } from '../lib/pwa.js'
 import { PasswordInput, PasswordStrength } from '../features/auth/PasswordInput.jsx'
 import { isPasswordValid } from '../features/auth/password.js'
 import { useAuth } from '../features/auth/AuthContext.jsx'
@@ -17,6 +20,17 @@ export default function Account() {
   const [savingName, setSavingName] = useState(false)
   const [pwd, setPwd] = useState({ current: '', next: '', confirm: '' })
   const [savingPwd, setSavingPwd] = useState(false)
+  const [installOpen, setInstallOpen] = useState(false)
+  const install = useInstall()
+
+  async function toggleDigest(value) {
+    try {
+      setUser(await authService.updateMe({ digest_enabled: value }))
+      toast.success(value ? 'Récapitulatif quotidien activé' : 'Vous ne recevrez plus le récapitulatif')
+    } catch (err) {
+      toast.error(err.message)
+    }
+  }
 
   async function saveName(e) {
     e.preventDefault()
@@ -89,7 +103,38 @@ export default function Account() {
             </div>
           </form>
         </Card>
+
+        <Card>
+          <CardHeader icon={BellRing} title="Notifications" />
+          <div className="p-5">
+            <Toggle
+              checked={user.digest_enabled !== false}
+              onChange={toggleDigest}
+              label="Récapitulatif quotidien par email"
+              description="Chaque matin : vos relances du jour et en retard, les contrats à renouveler et les devis sans réponse."
+            />
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader icon={Palette} title="Apparence et application" />
+          <div className="space-y-5 p-5">
+            <div>
+              <p className="mb-2 text-[13px] font-medium text-slate-700">Thème</p>
+              <ThemeSwitch className="max-w-sm" />
+              <p className="mt-1.5 text-xs text-slate-500">« Auto » suit le réglage clair / sombre de votre appareil.</p>
+            </div>
+            <div className="flex flex-col gap-3 rounded-xl bg-slate-50 p-4 ring-1 ring-slate-100 sm:flex-row sm:items-center">
+              <Smartphone className="hidden size-5 shrink-0 text-slate-400 sm:block" />
+              <p className="flex-1 text-sm text-slate-600">
+                {install.installed ? "L'application est installée sur cet appareil." : 'Installez l’application sur votre téléphone ou ordinateur : une icône, en plein écran.'}
+              </p>
+              {!install.installed && <Button size="sm" icon={Download} onClick={() => setInstallOpen(true)}>Installer</Button>}
+            </div>
+          </div>
+        </Card>
       </div>
+      <InstallModal open={installOpen} onClose={() => setInstallOpen(false)} />
     </>
   )
 }

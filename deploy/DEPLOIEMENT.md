@@ -88,6 +88,23 @@ Il n'y a pas d'inscription publique. Deux possibilités :
 - Hostinger sauvegarde aussi vos bases MySQL (hPanel → *Fichiers* → *Sauvegardes*).
 - Une sauvegarde `.sql.gz` se restaure avec `npm run db:restore` ou via **phpMyAdmin** (*Importer*).
 - ⚠️ Ne supprimez jamais la base dans hPanel et ne lancez pas « Vider » dans phpMyAdmin : c'est la seule action qui efface tout.
+- **Documents clients** (onglet *Documents* des fiches) : stockés sur le disque dans `~/gestion-clients-fichiers`,
+  hors de l'application (ils survivent aux redéploiements). Ils ne sont **pas** dans les sauvegardes `.sql.gz` de la base :
+  ils sont couverts par les sauvegardes de fichiers Hostinger (hPanel → *Fichiers* → *Sauvegardes*). Formats acceptés :
+  PDF, images, Word, Excel, ODT/ODS, ZIP, TXT/CSV — 10 Mo maximum (`MAX_UPLOAD_MB`). Le contenu réel de chaque fichier
+  est vérifié, il est rangé sous un nom aléatoire et n'est servi qu'aux utilisateurs connectés.
+
+### Alertes automatiques
+Chaque matin (8 h par défaut, *Paramètres → Alertes automatiques*), chaque utilisateur reçoit par email ses relances
+du jour et en retard, les contrats qui arrivent à échéance et les devis restés sans réponse. Nécessite l'envoi d'emails
+(Brevo). Chacun peut se désabonner dans *Mon compte → Notifications*. *Recevoir un aperçu* envoie le récapitulatif
+immédiatement pour vérifier.
+
+### Application installable (PWA)
+Une fois le site en ligne en **https**, l'application s'installe sur téléphone et ordinateur :
+- iPhone : Safari → *Partager* → *Sur l'écran d'accueil* ;
+- Android / Chrome / Edge : *Installer l'application* (menu du compte, en bas de la barre latérale).
+Aucune donnée n'est conservée hors connexion sur l'appareil : seuls les fichiers de l'interface sont mis en cache.
 
 ### Mettre à jour
 Poussez sur GitHub puis relancez le déploiement dans hPanel : `AUTO_MIGRATE` applique les nouvelles migrations

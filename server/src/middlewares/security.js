@@ -61,7 +61,11 @@ export function sanitizeBody(req, res, next) {
 }
 
 /** N'accepte que du JSON pour les requêtes avec corps */
+// Seule exception : l'envoi de documents (corps brut), route protégée par la session et l'anti-CSRF
+const UPLOAD_ROUTE = /^\/contacts\/[0-9a-f-]{36}\/documents$/i
+
 export function requireJson(req, res, next) {
+  if (req.method === 'POST' && UPLOAD_ROUTE.test(req.path)) return next()
   if (['POST', 'PUT', 'PATCH'].includes(req.method) && req.headers['content-length'] !== '0' && req.headers['content-type'] && !req.is('application/json')) {
     return next(new HttpError(415, 'Format non supporté'))
   }

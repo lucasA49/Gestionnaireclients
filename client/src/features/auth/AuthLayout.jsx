@@ -9,8 +9,8 @@ const FEATURES = [
 // Mise en page des écrans d'authentification : visuel à gauche, formulaire à droite
 export default function AuthLayout({ title, description, children, footer }) {
   return (
-    <div className="flex min-h-screen bg-white">
-      <aside className="relative hidden w-[44%] max-w-xl overflow-hidden bg-slate-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
+    <div className="flex min-h-screen bg-surface">
+      <aside className="theme-fixed relative hidden w-[44%] max-w-xl overflow-hidden bg-slate-950 lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div className="pointer-events-none absolute -top-32 -left-32 size-96 rounded-full bg-indigo-600/30 blur-3xl" />
         <div className="pointer-events-none absolute -right-24 bottom-0 size-80 rounded-full bg-violet-600/20 blur-3xl" />
         <div

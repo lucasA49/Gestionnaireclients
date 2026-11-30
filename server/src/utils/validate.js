@@ -52,3 +52,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 export function assertUuid(id) {
   if (!UUID.test(id)) throw new HttpError(404, 'Ressource introuvable')
 }
+
+/** Nombre facultatif borné : '' / null -> null ; « 12,5 » accepté ; sinon erreur 400 */
+export function optionalNumber(value, field, { min = -Infinity, max = Infinity } = {}) {
+  if (value === undefined) return undefined
+  if (value === null || value === '') return null
+  const n = typeof value === 'number' ? value : Number(String(value).replace(/\s/g, '').replace(',', '.'))
+  if (!Number.isFinite(n) || n < min || n > max) throw new HttpError(400, `Valeur numérique invalide pour « ${field} »`)
+  return n
+}

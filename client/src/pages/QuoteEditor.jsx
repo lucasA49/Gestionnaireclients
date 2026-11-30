@@ -238,7 +238,7 @@ export default function QuoteEditor() {
                   <select
                     value={form.contact_id}
                     onChange={set('contact_id')}
-                    className="block h-10 sm:h-9 w-full appearance-none rounded-lg border-0 bg-white px-3 pr-9 text-base sm:text-sm text-slate-900 shadow-xs ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
+                    className="block h-10 sm:h-9 w-full appearance-none rounded-lg border-0 bg-surface px-3 pr-9 text-base sm:text-sm text-slate-900 shadow-xs ring-1 ring-inset ring-slate-200 focus:ring-2 focus:ring-indigo-500 focus:outline-none"
                   >
                     <option value="">Sélectionner…</option>
                     {clients.length > 0 && (
@@ -323,7 +323,7 @@ export default function QuoteEditor() {
       </div>
 
       {/* Mobile / tablette : total + aperçu + enregistrer toujours à portée de pouce */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_-8px_rgba(15,23,42,0.15)] backdrop-blur lg:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-surface/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_-8px_rgba(15,23,42,0.15)] backdrop-blur lg:hidden">
         <div className="mx-auto flex max-w-2xl items-center gap-2">
           <div className="min-w-0 flex-1">
             <p className="text-[11px] leading-tight text-slate-500">{vatExempt ? 'Total net' : 'Total TTC'}{dirty && <span className="text-amber-600"> · non enregistré</span>}</p>

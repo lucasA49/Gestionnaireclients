@@ -92,6 +92,20 @@ export const QUOTE_STATUS = {
   expire: { label: 'Expiré', tone: 'amber' },
 }
 
+export const DOCUMENT_CATEGORIES = {
+  contrat: 'Contrat',
+  cahier_des_charges: 'Cahier des charges',
+  devis_signe: 'Devis signé',
+  facture: 'Facture',
+  administratif: 'Administratif',
+  visuel: 'Visuel / maquette',
+  autre: 'Autre',
+}
+
+// Formats de documents acceptés (alignés avec server/src/services/fileStorage.js)
+export const DOCUMENT_EXTENSIONS = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'docx', 'xlsx', 'pptx', 'odt', 'ods', 'zip', 'doc', 'xls', 'txt', 'csv']
+export const MAX_UPLOAD_MB = 10
+
 export const UNITS = ['forfait', 'jour', 'heure', 'mois', 'an', 'page', 'unité', 'licence']
 export const VAT_RATES = [20, 10, 5.5, 2.1, 0]
 

@@ -26,7 +26,7 @@ export default function Modal({ open, onClose, title, description, side = false,
 
   return createPortal(
     <div className="fixed inset-0 z-50">
-      <div className="animate-fade-in absolute inset-0 bg-slate-900/40 backdrop-blur-[2px]" onClick={onClose} />
+      <div className="animate-fade-in absolute inset-0 bg-black/50 backdrop-blur-[2px]" onClick={onClose} />
       <div
         className={cn(
           'pointer-events-none absolute inset-0 flex',
@@ -37,7 +37,7 @@ export default function Modal({ open, onClose, title, description, side = false,
           role="dialog"
           aria-modal="true"
           className={cn(
-            'pointer-events-auto flex w-full flex-col bg-white shadow-2xl',
+            'pointer-events-auto flex w-full flex-col bg-surface shadow-2xl',
             side
               ? cn('animate-slide-in h-full', widths[size])
               : cn('animate-pop-in max-h-[92vh] rounded-t-2xl sm:rounded-2xl', widths[size]),

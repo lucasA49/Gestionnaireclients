@@ -12,6 +12,8 @@ import { PageLoader, ErrorState, EmptyState } from '../components/ui/States.jsx'
 import { StageBadge, TemperatureBadge, FollowUpBadge, ChannelIcon } from '../features/contacts/badges.jsx'
 import ProspectKanban from '../features/contacts/ProspectKanban.jsx'
 import ContactFormModal from '../features/contacts/ContactFormModal.jsx'
+import ImportModal from '../features/contacts/ImportModal.jsx'
+import { OwnerFilter, ImportExportMenu } from '../features/contacts/ListTools.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { contactService } from '../services/index.js'
 import { STAGES, COMPANY_TYPES, TEMPERATURES, toOptions } from '../lib/constants.js'
@@ -23,8 +25,10 @@ export default function Prospects() {
   const [search, setSearch] = useState('')
   const [stage, setStage] = useState('')
   const [temperature, setTemperature] = useState('')
+  const [owner, setOwner] = useState('')
   const [showForm, setShowForm] = useState(params.get('new') === '1')
-  const { data, loading, error, reload, setData } = useFetch(() => contactService.list({ kind: 'prospect' }), [])
+  const [showImport, setShowImport] = useState(false)
+  const { data, loading, error, reload, setData } = useFetch(() => contactService.list({ kind: 'prospect', owner }), [owner])
 
   useEffect(() => {
     if (params.get('new') === '1') {
@@ -102,6 +106,7 @@ export default function Prospects() {
         ),
     },
     { key: 'next', header: 'Prochaine relance', hideBelow: 'md', render: (p) => <FollowUpBadge value={p.next_follow_up_at} compact /> },
+    { key: 'owner', header: 'Responsable', hideBelow: 'xl', render: (p) => <span className="text-xs text-slate-500">{p.owner_name ?? '—'}</span> },
   ]
 
   return (
@@ -119,6 +124,7 @@ export default function Prospects() {
                 { value: 'kanban', label: 'Pipeline', icon: Kanban },
               ]}
             />
+            <ImportExportMenu kind="prospect" rows={filtered} onImport={() => setShowImport(true)} />
             <Button variant="primary" icon={Plus} onClick={() => setShowForm(true)}>
               Nouveau prospect
             </Button>
@@ -135,9 +141,10 @@ export default function Prospects() {
             <Select value={stage} onChange={(e) => setStage(e.target.value)} options={STAGES} placeholder="Étapes" />
           </div>
         )}
-        <div className={view === 'table' ? 'min-w-0 sm:w-48' : 'col-span-2 sm:w-48'}>
+        <div className="min-w-0 sm:w-48">
           <Select value={temperature} onChange={(e) => setTemperature(e.target.value)} options={toOptions(TEMPERATURES)} placeholder="Températures" />
         </div>
+        <OwnerFilter value={owner} onChange={setOwner} className={view === 'table' ? 'col-span-2 min-w-0 sm:w-48' : 'min-w-0 sm:w-48'} />
       </div>
 
       {loading ? (
@@ -182,6 +189,7 @@ export default function Prospects() {
       )}
 
       <ContactFormModal open={showForm} onClose={() => setShowForm(false)} kind="prospect" onSaved={reload} />
+      <ImportModal open={showImport} onClose={() => setShowImport(false)} kind="prospect" onImported={reload} />
     </>
   )
 }

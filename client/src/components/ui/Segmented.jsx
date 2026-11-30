@@ -14,7 +14,7 @@ export default function Segmented({ options, value, onChange, className }) {
             onClick={() => onChange(o.value)}
             className={cn(
               'inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] font-medium whitespace-nowrap transition',
-              active ? 'bg-white text-slate-900 shadow-xs ring-1 ring-slate-200/60' : 'text-slate-500 hover:text-slate-800',
+              active ? 'bg-surface text-slate-900 shadow-xs ring-1 ring-slate-200/60' : 'text-slate-500 hover:text-slate-800',
             )}
           >
             {Icon && <Icon className="size-3.5" />}

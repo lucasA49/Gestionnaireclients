@@ -7,8 +7,11 @@ import { contactService } from '../../services/index.js'
 import { COMPANY_TYPES, SOURCES, STAGES, CLIENT_STATUS, CONTRACT_TYPES, BILLING, toOptions } from '../../lib/constants.js'
 import { toLocalInput, fromLocalInput } from '../../lib/format.js'
 import { temperatureOptions } from './badges.jsx'
+import { useTeam } from './useTeam.js'
+import { useAuth } from '../auth/AuthContext.jsx'
 
 const EMPTY = {
+  owner_id: '',
   first_name: '', last_name: '', job_title: '', email: '', phone: '',
   company: '', company_type: '', sector: '', website: '', siret: '', address: '', postal_code: '', city: '',
   source: '', pipeline_stage: 'nouveau', temperature: 'tiede', estimated_value: '',
@@ -37,6 +40,8 @@ export default function ContactFormModal({ open, onClose, contact, kind = 'prosp
   const type = contact?.kind ?? kind
   const [form, setForm] = useState(EMPTY)
   const [saving, setSaving] = useState(false)
+  const team = useTeam()
+  const { user } = useAuth()
 
   useEffect(() => {
     if (!open) return
@@ -46,9 +51,9 @@ export default function ContactFormModal({ open, onClose, contact, kind = 'prosp
       values.next_follow_up_at = toLocalInput(contact.next_follow_up_at)
       setForm(values)
     } else {
-      setForm(EMPTY)
+      setForm({ ...EMPTY, owner_id: user.id }) // par défaut : la personne qui crée la fiche
     }
-  }, [open, contact])
+  }, [open, contact, user.id])
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e?.target ? e.target.value : e }))
 
@@ -104,8 +109,11 @@ export default function ContactFormModal({ open, onClose, contact, kind = 'prosp
           <Field label="Téléphone">
             <Input type="tel" value={form.phone} onChange={set('phone')} placeholder="06 12 34 56 78" />
           </Field>
-          <Field label="Email" className="sm:col-span-2">
+          <Field label="Email">
             <Input type="email" value={form.email} onChange={set('email')} placeholder="nom@entreprise.fr" />
+          </Field>
+          <Field label="Responsable" hint="Qui suit ce contact dans l'équipe">
+            <Select value={form.owner_id ?? ''} onChange={set('owner_id')} options={team.map((u) => ({ value: u.id, label: u.name }))} placeholder="Non attribué" />
           </Field>
         </Section>
 

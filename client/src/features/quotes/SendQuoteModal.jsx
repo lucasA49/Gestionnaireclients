@@ -82,7 +82,7 @@ export default function SendQuoteModal({ open, onClose, quote, settings, onSent 
             <p className="font-medium">Envoi direct non configuré</p>
             <p className="mt-1 text-sky-800">
               Téléchargez le PDF puis joignez-le dans votre messagerie (le message ci-dessous est pré-rempli). Pour envoyer
-              directement depuis l'application, renseignez les variables <code className="rounded bg-white px-1">SMTP_*</code> dans <code className="rounded bg-white px-1">server/.env</code>.
+              directement depuis l'application, renseignez les variables <code className="rounded bg-surface px-1">SMTP_*</code> dans <code className="rounded bg-surface px-1">server/.env</code>.
             </p>
             <Button className="mt-3" size="sm" icon={Download} href={quoteService.pdfUrl(quote?.id, true)}>
               Télécharger le PDF

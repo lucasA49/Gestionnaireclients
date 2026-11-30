@@ -28,6 +28,36 @@ const qs = (params = {}) => {
   return s ? `?${s}` : ''
 }
 
+/**
+ * Envoi d'un fichier en corps brut (le nom voyage encodé dans l'en-tête X-File-Name).
+ * XMLHttpRequest plutôt que fetch : permet d'afficher la progression.
+ */
+export function uploadFile(path, file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `${API_URL}${path}`)
+    xhr.withCredentials = true
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream')
+    xhr.setRequestHeader('X-File-Name', encodeURIComponent(file.name))
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total)
+    xhr.onload = () => {
+      let data = null
+      try {
+        data = JSON.parse(xhr.responseText)
+      } catch {
+        /* réponse vide */
+      }
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(data)
+      if (xhr.status === 401) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+      const err = new Error(data?.message ?? `Erreur ${xhr.status}`)
+      err.status = xhr.status
+      reject(err)
+    }
+    xhr.onerror = () => reject(new Error('Connexion au serveur impossible'))
+    xhr.send(file)
+  })
+}
+
 export const api = {
   get: (path, params) => request(`${path}${qs(params)}`),
   post: (path, body) => request(path, { method: 'POST', body }),

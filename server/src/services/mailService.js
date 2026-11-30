@@ -41,9 +41,9 @@ function explain(err) {
   return `Échec de l'envoi : ${err.response ?? err.message}`
 }
 
-export async function sendMail({ to, subject, text, attachments }) {
+export async function sendMail({ to, subject, text, html, attachments }) {
   try {
-    return await getTransporter().sendMail({ from: process.env.SMTP_FROM, to, subject, text, attachments })
+    return await getTransporter().sendMail({ from: process.env.SMTP_FROM, to, subject, text, html, attachments })
   } catch (err) {
     const error = new Error(explain(err))
     error.cause = err

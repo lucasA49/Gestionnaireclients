@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { cn } from '../../lib/cn.js'
 
 const base =
-  'block w-full rounded-lg border-0 bg-white px-3 text-base sm:text-sm text-slate-900 shadow-xs ring-1 ring-inset ring-slate-200 ' +
+  'block w-full rounded-lg border-0 bg-surface px-3 text-base sm:text-sm text-slate-900 shadow-xs ring-1 ring-inset ring-slate-200 ' +
   'placeholder:text-slate-400 transition focus:ring-2 focus:ring-inset focus:ring-indigo-500 focus:outline-none disabled:bg-slate-50 disabled:text-slate-500'
 
 export function Field({ label, hint, required, className, children }) {
@@ -48,9 +48,9 @@ export function Select({ options, placeholder, className, ...props }) {
   )
 }
 
-export function Textarea({ className, rows = 3, ...props }) {
-  return <textarea rows={rows} className={cn(base, 'py-2', className)} {...props} />
-}
+export const Textarea = forwardRef(function Textarea({ className, rows = 3, ...props }, ref) {
+  return <textarea ref={ref} rows={rows} className={cn(base, 'py-2', className)} {...props} />
+})
 
 export function Toggle({ checked, onChange, label, description }) {
   return (
@@ -67,7 +67,7 @@ export function Toggle({ checked, onChange, label, description }) {
       >
         <span
           className={cn(
-            'absolute top-0.5 left-0.5 size-4 rounded-full bg-white shadow transition-transform',
+            'absolute top-0.5 left-0.5 size-4 rounded-full bg-surface shadow transition-transform',
             checked && 'translate-x-4',
           )}
         />
@@ -96,7 +96,7 @@ export function ChoiceChips({ options, value, onChange }) {
               'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-[13px] font-medium ring-1 ring-inset transition',
               active
                 ? 'bg-indigo-50 text-indigo-700 ring-indigo-200'
-                : 'bg-white text-slate-600 ring-slate-200 hover:bg-slate-50',
+                : 'bg-surface text-slate-600 ring-slate-200 hover:bg-slate-50',
             )}
           >
             {Icon && <Icon className="size-3.5" />}
