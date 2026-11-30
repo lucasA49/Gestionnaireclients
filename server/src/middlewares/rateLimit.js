@@ -1,0 +1,40 @@
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit'
+
+const message = (msg) => ({ message: msg })
+
+// Limite globale : protège l'API contre les abus / scripts
+export const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 1000,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: message('Trop de requêtes, réessayez dans quelques minutes'),
+})
+
+// Connexion : 10 essais / 15 min par IP + email (anti force brute)
+export const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  keyGenerator: (req) => `${ipKeyGenerator(req.ip)}|${String(req.body?.email ?? '').toLowerCase()}`,
+  message: message('Trop de tentatives de connexion. Réessayez dans 15 minutes.'),
+})
+
+// Mot de passe oublié : 5 demandes / heure par IP (évite le spam d'emails)
+export const forgotLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: message('Trop de demandes. Réessayez dans une heure.'),
+})
+
+// Vérification / utilisation d'un lien : 20 essais / 15 min par IP (anti devinette de jeton)
+export const tokenLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: message('Trop de tentatives. Réessayez dans quelques minutes.'),
+})

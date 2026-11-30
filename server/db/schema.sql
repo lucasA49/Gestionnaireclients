@@ -144,3 +144,47 @@ CREATE TABLE IF NOT EXISTS settings (
 INSERT INTO settings (id, default_terms)
 VALUES (1, 'Acompte de 30 % à la signature, solde à la livraison. Paiement à 30 jours par virement bancaire.')
 ON CONFLICT (id) DO NOTHING;
+
+-- ============================================================
+--  Authentification
+-- ============================================================
+
+-- Utilisateurs (pas d'inscription publique : créés par un administrateur)
+CREATE TABLE IF NOT EXISTS users (
+  id               UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email            VARCHAR(255) NOT NULL UNIQUE CHECK (email = LOWER(email)),
+  name             VARCHAR(150) NOT NULL,
+  password_hash    VARCHAR(255),             -- NULL tant que l'invitation n'est pas acceptée
+  role             VARCHAR(20)  NOT NULL DEFAULT 'user' CHECK (role IN ('admin', 'user')),
+  is_active        BOOLEAN NOT NULL DEFAULT TRUE,
+  failed_attempts  INTEGER NOT NULL DEFAULT 0,
+  locked_until     TIMESTAMPTZ,
+  last_login_at    TIMESTAMPTZ,
+  password_changed_at TIMESTAMPTZ,
+  created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- Sessions : seul le hash SHA-256 du jeton est stocké (le jeton brut ne vit que dans le cookie)
+CREATE TABLE IF NOT EXISTS sessions (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash  CHAR(64) NOT NULL UNIQUE,
+  user_agent  VARCHAR(255),
+  ip          VARCHAR(64),
+  expires_at  TIMESTAMPTZ NOT NULL,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+
+-- Jetons à usage unique : mot de passe oublié ('reset') et invitation ('invite')
+CREATE TABLE IF NOT EXISTS password_tokens (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id     UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  token_hash  CHAR(64) NOT NULL UNIQUE,
+  kind        VARCHAR(10) NOT NULL CHECK (kind IN ('reset', 'invite')),
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used_at     TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_password_tokens_user ON password_tokens(user_id);

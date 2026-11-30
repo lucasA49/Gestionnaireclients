@@ -1,15 +1,23 @@
 // Client HTTP unique : toute l'application passe par ici pour parler au backend.
+// L'authentification repose sur un cookie httpOnly envoyé automatiquement (même origine).
 export const API_URL = import.meta.env.VITE_API_URL ?? '/api'
+
+// Événement émis quand la session a expiré : l'application renvoie vers la connexion
+export const UNAUTHORIZED_EVENT = 'auth:unauthorized'
 
 async function request(path, { method = 'GET', body } = {}) {
   const res = await fetch(`${API_URL}${path}`, {
     method,
+    credentials: 'same-origin',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   })
   if (!res.ok) {
     const error = await res.json().catch(() => ({}))
-    throw new Error(error.message ?? `Erreur ${res.status}`)
+    if (res.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event(UNAUTHORIZED_EVENT))
+    const err = new Error(error.message ?? `Erreur ${res.status}`)
+    err.status = res.status
+    throw err
   }
   return res.status === 204 ? null : res.json()
 }

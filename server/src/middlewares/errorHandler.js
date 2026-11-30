@@ -19,6 +19,9 @@ function fromPostgres(err) {
 
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
+  // Erreurs de lecture du corps (JSON mal formé, trop volumineux) : message générique
+  if (err.type === 'entity.too.large') return res.status(413).json({ message: 'Requête trop volumineuse' })
+  if (err.type?.startsWith('entity.') || err.type === 'charset.unsupported') return res.status(400).json({ message: 'Requête invalide' })
   const error = fromPostgres(err)
   const status = error.status ?? 500
   if (status === 500) console.error(err)

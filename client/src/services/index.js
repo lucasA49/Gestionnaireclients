@@ -32,3 +32,22 @@ export const settingsService = {
 export const dashboardService = {
   get: () => api.get('/dashboard'),
 }
+
+export const authService = {
+  me: () => api.get('/auth/me'),
+  login: (email, password) => api.post('/auth/login', { email, password }),
+  logout: () => api.post('/auth/logout'),
+  updateMe: (data) => api.put('/auth/me', data),
+  changePassword: (current_password, new_password) => api.post('/auth/change-password', { current_password, new_password }),
+  forgotPassword: (email) => api.post('/auth/forgot-password', { email }),
+  checkToken: (token) => api.post('/auth/check-token', { token }),
+  resetPassword: (token, password) => api.post('/auth/reset-password', { token, password }),
+}
+
+export const userService = {
+  list: () => api.get('/users'),
+  create: (data) => api.post('/users', data),
+  update: (id, data) => api.put(`/users/${id}`, data),
+  remove: (id) => api.delete(`/users/${id}`),
+  passwordLink: (id) => api.post(`/users/${id}/password-link`),
+}

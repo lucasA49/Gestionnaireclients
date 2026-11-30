@@ -53,6 +53,7 @@ cd server
 cp .env.example .env     # puis adapter si besoin
 npm install
 npm run db:init          # crée les tables
+npm run create-admin     # crée le premier compte administrateur (saisie masquée)
 npm run dev              # http://localhost:3000/api/health
 
 # 3. Frontend (autre terminal)
@@ -79,6 +80,28 @@ Le serveur Vite redirige `/api` vers le backend, donc pas de souci de CORS en de
 | GET | `/api/quotes/:id/pdf` | PDF (`?download=1`) |
 | POST | `/api/quotes/:id/send` | Envoi par email (SMTP requis) |
 | GET/PUT | `/api/settings` | Paramètres de l'entreprise |
+
+## Comptes & sécurité
+
+- **Pas d'inscription publique** : le premier administrateur se crée avec `npm run create-admin`, puis les comptes sont créés depuis *Administration → Utilisateurs* (invitation par lien ou mot de passe défini par l'admin).
+- **Rôles** : `admin` (tout + utilisateurs + paramètres) et `user` (prospects, clients, relances, devis).
+- **Mot de passe oublié** : lien à usage unique valable 1 h. Sans SMTP configuré, le lien s'affiche dans la console du serveur.
+
+| Menace | Protection |
+|---|---|
+| Vol de mot de passe | Hachage `scrypt` salé, politique de robustesse (10 car., 3 types) |
+| Force brute | Limitation : 10 essais / 15 min par IP+email, verrouillage du compte 15 min après 5 échecs |
+| Énumération de comptes | Messages et temps de réponse identiques (compte existant ou non) |
+| Vol de session (XSS) | Cookie `httpOnly`, jeton aléatoire 256 bits, seul son hash SHA-256 est stocké |
+| CSRF | Cookie `SameSite=Strict` + vérification de l'en-tête `Origin` |
+| CORS | Liste blanche (`CLIENT_URL`), cookies uniquement pour les origines autorisées |
+| Injection SQL | Requêtes 100 % paramétrées, noms de colonnes en liste blanche, UUID validés |
+| XSS | Échappement React, CSP stricte en production, nettoyage des balises HTML / `javascript:` à l'entrée |
+| Pollution de paramètres / prototype | Paramètres d'URL dédoublonnés, clés `__proto__` rejetées |
+| En-têtes HTTP | Helmet (CSP, anti-clickjacking, nosniff, no-referrer, HSTS en production), `Cache-Control: no-store` |
+| Fuite d'infos | Messages d'erreur génériques, jamais de hash renvoyé, jeton retiré de l'URL après ouverture |
+
+En production : `NODE_ENV=production` (cookies `Secure`, HSTS) et service derrière HTTPS.
 
 ## Envoi des devis par email (optionnel)
 

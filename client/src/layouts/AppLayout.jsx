@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router-dom'
-import { LayoutDashboard, Target, Users, BellRing, FileText, Settings, Menu, X, Sparkles } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { LayoutDashboard, Target, Users, BellRing, FileText, Settings, Menu, X, Sparkles, UserCog, LogOut, UserRound, ChevronsUpDown, Shield } from 'lucide-react'
+import { toast } from 'sonner'
+import { useAuth } from '../features/auth/AuthContext.jsx'
 import { cn } from '../lib/cn.js'
 import { dashboardService } from '../services/index.js'
 
@@ -20,9 +22,78 @@ const sections = [
       { to: '/devis', label: 'Devis', icon: FileText },
     ],
   },
+  {
+    title: 'Administration',
+    admin: true,
+    links: [
+      { to: '/utilisateurs', label: 'Utilisateurs', icon: UserCog },
+      { to: '/parametres', label: 'Paramètres', icon: Settings },
+    ],
+  },
 ]
 
+// Menu du compte en bas de la barre latérale
+function UserMenu({ onNavigate }) {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const ref = useRef(null)
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e) => !ref.current?.contains(e.target) && setOpen(false)
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  async function handleLogout() {
+    await logout()
+    toast.success('Vous êtes déconnecté')
+    navigate('/connexion', { replace: true })
+  }
+
+  const initials = user.name.split(' ').map((p) => p[0]).slice(0, 2).join('').toUpperCase()
+
+  return (
+    <div ref={ref} className="relative">
+      {open && (
+        <div className="animate-pop-in absolute right-0 bottom-full left-0 mb-2 overflow-hidden rounded-xl bg-slate-900 p-1 shadow-xl ring-1 ring-white/10">
+          <NavLink
+            to="/mon-compte"
+            onClick={() => {
+              setOpen(false)
+              onNavigate?.()
+            }}
+            className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-slate-300 hover:bg-white/5 hover:text-white"
+          >
+            <UserRound className="size-4" /> Mon compte
+          </NavLink>
+          <button onClick={handleLogout} className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-rose-300 hover:bg-rose-500/10 hover:text-rose-200">
+            <LogOut className="size-4" /> Se déconnecter
+          </button>
+        </div>
+      )}
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition hover:bg-white/5"
+        aria-expanded={open}
+      >
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-violet-600 text-xs font-semibold text-white">{initials}</span>
+        <span className="min-w-0 flex-1">
+          <span className="flex items-center gap-1.5 truncate text-sm font-medium text-white">
+            {user.name}
+            {user.role === 'admin' && <Shield className="size-3 shrink-0 text-indigo-400" />}
+          </span>
+          <span className="block truncate text-xs text-slate-500">{user.email}</span>
+        </span>
+        <ChevronsUpDown className="size-4 shrink-0 text-slate-500" />
+      </button>
+    </div>
+  )
+}
+
 function Sidebar({ counts, onNavigate }) {
+  const { user } = useAuth()
   return (
     <div className="flex h-full flex-col bg-slate-950 text-slate-300">
       <div className="flex items-center gap-2.5 px-5 pt-5 pb-6">
@@ -36,7 +107,7 @@ function Sidebar({ counts, onNavigate }) {
       </div>
 
       <nav className="flex-1 space-y-6 overflow-y-auto px-3">
-        {sections.map((section) => (
+        {sections.filter((s) => !s.admin || user.role === 'admin').map((section) => (
           <div key={section.title}>
             <p className="mb-1.5 px-3 text-[11px] font-semibold tracking-wider text-slate-500 uppercase">{section.title}</p>
             <div className="space-y-0.5">
@@ -72,19 +143,7 @@ function Sidebar({ counts, onNavigate }) {
       </nav>
 
       <div className="border-t border-white/5 p-3">
-        <NavLink
-          to="/parametres"
-          onClick={onNavigate}
-          className={({ isActive }) =>
-            cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition',
-              isActive ? 'bg-white/10 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-100',
-            )
-          }
-        >
-          <Settings className="size-4" />
-          Paramètres
-        </NavLink>
+        <UserMenu onNavigate={onNavigate} />
       </div>
     </div>
   )
