@@ -157,7 +157,21 @@ export function buildQuotePdf(quote, settings) {
       rows.push([`Remise (${num(quote.discount_rate)} %)`, `- ${money(subtotal - quote.total_ht)}`])
       rows.push(['Total HT', money(quote.total_ht)])
     }
-    if (!vatExempt) rows.push(['TVA', money(quote.total_tva)])
+    if (!vatExempt) {
+      // TVA détaillée par taux (base HT après remise)
+      const factor = 1 - (Number(quote.discount_rate) || 0) / 100
+      const byRate = new Map()
+      for (const it of quote.items) {
+        const rate = Number(it.vat_rate) || 0
+        byRate.set(rate, (byRate.get(rate) ?? 0) + it.quantity * it.unit_price * factor)
+      }
+      const rates = [...byRate.entries()].filter(([, base]) => base !== 0).sort((a, b) => b[0] - a[0])
+      for (const [rate, base] of rates) {
+        const label = rates.length > 1 ? `TVA ${num(rate)} % sur ${money(base)}` : `TVA ${num(rate)} %`
+        rows.push([label, money(Math.round(base * rate) / 100)])
+      }
+      if (rates.length === 0) rows.push(['TVA', money(0)])
+    }
 
     const totalsH = rows.length * 18 + 34
     if (y + 20 + totalsH > pageBottom()) {
@@ -167,7 +181,7 @@ export function buildQuotePdf(quote, settings) {
     y += 16
     const tx = R - 220
     for (const [label, value] of rows) {
-      doc.font('Helvetica').fontSize(9.5).fillColor(GRAY_600).text(label, tx, y, { width: 120 })
+      doc.font('Helvetica').fontSize(9.5).fillColor(GRAY_600).text(label, tx - 40, y, { width: 160 })
       doc.fillColor(GRAY_900).text(value, tx + 110, y, { width: 110, align: 'right' })
       y += 18
     }
@@ -218,7 +232,7 @@ export function buildQuotePdf(quote, settings) {
       settings.company_name,
       settings.legal_form,
       settings.siret ? `SIRET ${settings.siret}` : null,
-      settings.vat_number ? `TVA ${settings.vat_number}` : null,
+      settings.vat_number && !settings.vat_exempt ? `TVA ${settings.vat_number}` : null,
     ].filter(Boolean).map(clean).join('  ·  ')
     const range = doc.bufferedPageRange()
     for (let i = range.start; i < range.start + range.count; i++) {
