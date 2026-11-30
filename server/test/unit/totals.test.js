@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { computeTotals } from '../../src/models/quoteModel.js'
+import { computeTotals } from '../../src/utils/totals.js'
 
 const items = [
   { quantity: 1, unit_price: 2500, vat_rate: 20 },

@@ -1,42 +1,35 @@
-import { query, transaction } from '../config/db.js'
+import { query, queryOne, transaction } from '../config/db.js'
+import { buildInsert, newId } from '../utils/sql.js'
+import { currentYear } from '../utils/dates.js'
+import { computeTotals } from '../utils/totals.js'
 
 export const QUOTE_FIELDS = ['contact_id', 'title', 'status', 'issue_date', 'valid_until', 'discount_rate', 'notes', 'terms']
 
-const round = (n) => Math.round(n * 100) / 100
+export { computeTotals } // ré-export : utilisé par les contrôleurs et les tests
 
-// Calcule les totaux à partir des lignes (remise globale appliquée sur le HT)
-export function computeTotals(items, discountRate = 0, vatExempt = false) {
-  const factor = 1 - (Number(discountRate) || 0) / 100
-  let ht = 0
-  let tva = 0
-  for (const it of items) {
-    const line = (Number(it.quantity) || 0) * (Number(it.unit_price) || 0) * factor
-    ht += line
-    if (!vatExempt) tva += line * ((Number(it.vat_rate) || 0) / 100)
-  }
-  return { total_ht: round(ht), total_tva: round(tva), total_ttc: round(ht + tva) }
-}
-
+// Numéro suivant pour l'année en cours : PREFIXE-AAAA-0001, 0002…
 async function nextNumber(db, prefix) {
-  const year = new Date().getFullYear()
-  const base = `${prefix}-${year}-`
-  const { rows } = await db.query(
-    `SELECT COALESCE(MAX(CAST(SUBSTRING(number FROM $2::int) AS INTEGER)), 0) + 1 AS n
-     FROM quotes WHERE number LIKE $1`,
-    [`${base}%`, base.length + 1],
+  const base = `${prefix}-${currentYear()}-`
+  const pattern = `${base.replace(/[\\%_]/g, (c) => `\\${c}`)}%` // le préfixe ne doit pas servir de joker
+  const row = await db.queryOne(
+    'SELECT COALESCE(MAX(CAST(SUBSTRING(`number`, ?) AS UNSIGNED)), 0) + 1 AS n FROM quotes WHERE `number` LIKE ?',
+    [base.length + 1, pattern],
   )
-  return `${base}${String(rows[0].n).padStart(4, '0')}`
+  return `${base}${String(row.n).padStart(4, '0')}`
 }
 
 async function insertItems(db, quoteId, items) {
   for (const [position, it] of items.entries()) {
     await db.query(
-      `INSERT INTO quote_items (quote_id, position, description, quantity, unit, unit_price, vat_rate)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [quoteId, position, it.description, it.quantity ?? 1, it.unit || null, it.unit_price ?? 0, it.vat_rate ?? 0],
+      'INSERT INTO quote_items (id, quote_id, `position`, description, quantity, unit, unit_price, vat_rate) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [newId(), quoteId, position, it.description, it.quantity ?? 1, it.unit || null, it.unit_price ?? 0, it.vat_rate ?? 0],
     )
   }
 }
+
+// Deux devis créés au même instant peuvent calculer le même numéro : le second est rejoué
+const isNumberConflict = (err) => err.code === 'ER_DUP_ENTRY' && /uq_quotes_number/.test(err.message)
+const isDeadlock = (err) => err.code === 'ER_LOCK_DEADLOCK' || err.code === 'ER_LOCK_WAIT_TIMEOUT'
 
 const LIST_SELECT = `
   SELECT q.*, c.first_name, c.last_name, c.company, c.email AS contact_email, c.kind AS contact_kind
@@ -48,78 +41,80 @@ export const QuoteModel = {
     const where = []
     const values = []
     if (contact_id) {
+      where.push('q.contact_id = ?')
       values.push(contact_id)
-      where.push(`q.contact_id = $${values.length}`)
     }
     if (status) {
+      where.push('q.status = ?')
       values.push(status)
-      where.push(`q.status = $${values.length}`)
     }
-    const { rows } = await query(
-      `${LIST_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY q.created_at DESC`,
+    return query(
+      `${LIST_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY q.created_at DESC, q.\`number\` DESC`,
       values,
     )
-    return rows
   },
 
   async findById(id) {
-    const { rows } = await query(`${LIST_SELECT} WHERE q.id = $1`, [id])
-    if (!rows[0]) return null
-    const items = await query('SELECT * FROM quote_items WHERE quote_id = $1 ORDER BY position', [id])
-    return { ...rows[0], items: items.rows }
+    const quote = await queryOne(`${LIST_SELECT} WHERE q.id = ?`, [id])
+    if (!quote) return null
+    const items = await query('SELECT * FROM quote_items WHERE quote_id = ? ORDER BY `position`', [id])
+    return { ...quote, items }
   },
 
   async create(data, items, { prefix, vatExempt }) {
-    return transaction(async (db) => {
-      const number = await nextNumber(db, prefix)
-      const totals = computeTotals(items, data.discount_rate, vatExempt)
-      const cols = { ...data, ...totals, number }
-      const keys = Object.keys(cols)
-      const { rows } = await db.query(
-        `INSERT INTO quotes (${keys.join(', ')}) VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')}) RETURNING id`,
-        keys.map((k) => cols[k]),
-      )
-      await insertItems(db, rows[0].id, items)
-      return rows[0].id
-    })
+    for (let attempt = 1; ; attempt++) {
+      try {
+        return await transaction(async (db) => {
+          const number = await nextNumber(db, prefix)
+          const totals = computeTotals(items, data.discount_rate, vatExempt)
+          const insert = buildInsert('quotes', { ...data, ...totals, number })
+          await db.query(insert)
+          await insertItems(db, insert.id, items)
+          return insert.id
+        })
+      } catch (err) {
+        if (attempt < 5 && (isNumberConflict(err) || isDeadlock(err))) continue
+        throw err
+      }
+    }
   },
 
   async update(id, data, items, { vatExempt }) {
     return transaction(async (db) => {
       const cols = { ...data }
       if (items) {
-        const discount = data.discount_rate ?? (await db.query('SELECT discount_rate FROM quotes WHERE id = $1', [id])).rows[0]?.discount_rate
+        const discount = data.discount_rate ?? (await db.queryOne('SELECT discount_rate FROM quotes WHERE id = ?', [id]))?.discount_rate
         Object.assign(cols, computeTotals(items, discount, vatExempt))
       }
       const keys = Object.keys(cols)
       if (keys.length) {
-        const { rowCount } = await db.query(
-          `UPDATE quotes SET ${keys.map((k, i) => `${k} = $${i + 1}`).join(', ')}, updated_at = NOW() WHERE id = $${keys.length + 1}`,
+        const result = await db.query(
+          `UPDATE quotes SET ${keys.map((k) => `\`${k}\` = ?`).join(', ')}, updated_at = NOW(3) WHERE id = ?`,
           [...keys.map((k) => cols[k]), id],
         )
-        if (!rowCount) return false
+        if (!result.affectedRows) return false
       }
       if (items) {
-        await db.query('DELETE FROM quote_items WHERE quote_id = $1', [id])
+        await db.query('DELETE FROM quote_items WHERE quote_id = ?', [id])
         await insertItems(db, id, items)
       }
       return true
     })
   },
 
+  // Passer à « envoyé » mémorise la date du premier envoi
   async setStatus(id, status) {
-    const { rows } = await query(
-      `UPDATE quotes SET status = $1::varchar,
-              sent_at = CASE WHEN $1::varchar = 'envoye' AND sent_at IS NULL THEN NOW() ELSE sent_at END,
-              updated_at = NOW()
-       WHERE id = $2 RETURNING *`,
-      [status, id],
+    await query(
+      `UPDATE quotes SET status = ?,
+              sent_at = CASE WHEN ? = 'envoye' AND sent_at IS NULL THEN NOW(3) ELSE sent_at END,
+              updated_at = NOW(3)
+       WHERE id = ?`,
+      [status, status, id],
     )
-    return rows[0] ?? null
+    return queryOne('SELECT * FROM quotes WHERE id = ?', [id])
   },
 
   async remove(id) {
-    const { rowCount } = await query('DELETE FROM quotes WHERE id = $1', [id])
-    return rowCount > 0
+    return (await query('DELETE FROM quotes WHERE id = ?', [id])).affectedRows > 0
   },
 }

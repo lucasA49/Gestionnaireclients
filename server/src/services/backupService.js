@@ -1,81 +1,98 @@
-import { spawn } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import { mkdir, readdir, stat, unlink } from 'node:fs/promises'
+import { existsSync, createWriteStream } from 'node:fs'
+import { mkdir, readdir, stat, unlink, readFile } from 'node:fs/promises'
+import { createGzip, gunzipSync } from 'node:zlib'
+import { once } from 'node:events'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { openConnection } from '../config/db.js'
 
 // ---------------------------------------------------------------
-//  Sauvegardes PostgreSQL (pg_dump, format compressé « custom »)
+//  Sauvegardes MySQL / MariaDB en JavaScript pur (aucun outil externe) :
+//  fonctionne en local, sur Hostinger (pas de mysqldump) et sur un VPS.
+//  Format : fichier SQL standard compressé (.sql.gz) = structure + données,
+//  restaurable par l'application (npm run db:restore) ou via phpMyAdmin.
 // ---------------------------------------------------------------
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 export const BACKUP_DIR = path.resolve(ROOT, process.env.BACKUP_DIR ?? 'backups')
 const RETENTION_DAYS = Number(process.env.BACKUP_RETENTION_DAYS ?? 14)
-const FILE = /^[a-z0-9-]+-\d{8}-\d{6}\.dump$/
+export const BACKUP_FILE = /^[a-z0-9_-]+-\d{8}-\d{6}\.sql\.gz$/
+const BATCH = 500 // lignes par instruction INSERT
 
-// Outils PostgreSQL : PG_BIN_DIR, sinon Postgres.app (macOS), sinon le PATH
-function pgBin(tool) {
-  const candidates = [process.env.PG_BIN_DIR, '/Applications/Postgres.app/Contents/Versions/latest/bin', '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin']
-  for (const dir of candidates.filter(Boolean)) {
-    const p = path.join(dir, tool)
-    if (existsSync(p)) return p
-  }
-  return tool
-}
-
-// Connexion via variables d'environnement : le mot de passe n'apparaît pas dans la liste des processus
-function pgEnv() {
-  const url = new URL(process.env.DATABASE_URL)
-  return {
-    env: {
-      ...process.env,
-      PGHOST: url.hostname,
-      PGPORT: url.port || '5432',
-      PGUSER: decodeURIComponent(url.username),
-      PGPASSWORD: decodeURIComponent(url.password),
-      PGDATABASE: url.pathname.slice(1),
-    },
-    database: url.pathname.slice(1),
-  }
-}
-
-function run(cmd, args, env) {
-  return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { env, stdio: ['ignore', 'ignore', 'pipe'] })
-    let stderr = ''
-    child.stderr.on('data', (d) => (stderr += d))
-    child.on('error', (err) =>
-      reject(new Error(err.code === 'ENOENT' ? `${cmd} introuvable : installez les outils PostgreSQL ou renseignez PG_BIN_DIR` : err.message)),
-    )
-    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(stderr.trim() || `${cmd} a échoué (code ${code})`))))
-  })
-}
+// Connexion « brute » : valeurs relues exactement comme stockées (dates, montants en texte),
+// sans les conversions pratiques de l'application -> copie fidèle à l'octet près.
+const RAW = { dateStrings: true, decimalNumbers: false, supportBigNumbers: true, bigNumberStrings: true, typeCast: true }
 
 const stamp = () => {
   const d = new Date()
   const p = (n) => String(n).padStart(2, '0')
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`
 }
+const q = (name) => `\`${String(name).replace(/`/g, '``')}\``
 
 /** Crée une sauvegarde. label : 'auto', 'manuel', 'avant-migration'… */
 export async function createBackup(label = 'manuel') {
   await mkdir(BACKUP_DIR, { recursive: true, mode: 0o700 })
-  const { env, database } = pgEnv()
-  const file = `${database.replace(/[^a-z0-9]/gi, '').toLowerCase()}-${label}-${stamp()}.dump`
+  const conn = await openConnection(RAW)
+  const [[{ db }]] = await conn.query('SELECT DATABASE() AS db')
+  const file = `${db.replace(/[^a-z0-9_]/gi, '').toLowerCase()}-${label}-${stamp()}.sql.gz`
   const full = path.join(BACKUP_DIR, file)
+
+  const gzip = createGzip({ level: 9 })
+  const out = createWriteStream(full, { mode: 0o600 })
+  gzip.pipe(out)
+  const write = async (chunk) => {
+    if (!gzip.write(chunk)) await once(gzip, 'drain')
+  }
+
   try {
-    await run(pgBin('pg_dump'), ['--format=custom', '--compress=9', '--no-owner', '--no-privileges', `--file=${full}`], env)
+    // Lecture cohérente : toutes les tables vues au même instant
+    await conn.query('SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ')
+    await conn.query('START TRANSACTION WITH CONSISTENT SNAPSHOT')
+    const [[{ version }]] = await conn.query('SELECT VERSION() AS version')
+
+    await write(
+      `-- Sauvegarde Gestionnaire Clients\n-- Base : ${db} — serveur ${version}\n-- Date : ${new Date().toISOString()}\n\n` +
+        "SET NAMES utf8mb4;\nSET time_zone = '+00:00';\nSET FOREIGN_KEY_CHECKS = 0;\nSET UNIQUE_CHECKS = 0;\n\n",
+    )
+
+    const [tables] = await conn.query("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
+    for (const t of tables.map((r) => Object.values(r)[0])) {
+      const [[create]] = await conn.query(`SHOW CREATE TABLE ${q(t)}`)
+      await write(`-- Table ${t}\nDROP TABLE IF EXISTS ${q(t)};\n${create['Create Table']};\n\n`)
+
+      const [cols] = await conn.query(`SHOW COLUMNS FROM ${q(t)}`)
+      const names = cols.map((c) => c.Field)
+      const order = cols.filter((c) => c.Key === 'PRI').map((c) => q(c.Field)).join(', ') || q(names[0])
+      for (let offset = 0; ; offset += BATCH) {
+        const [rows] = await conn.query(`SELECT * FROM ${q(t)} ORDER BY ${order} LIMIT ? OFFSET ?`, [BATCH, offset])
+        if (!rows.length) break
+        const values = rows.map((r) => `(${names.map((n) => conn.escape(r[n])).join(', ')})`).join(',\n  ')
+        await write(`INSERT INTO ${q(t)} (${names.map(q).join(', ')}) VALUES\n  ${values};\n`)
+        if (rows.length < BATCH) break
+      }
+      await write('\n')
+    }
+    await write('SET UNIQUE_CHECKS = 1;\nSET FOREIGN_KEY_CHECKS = 1;\n')
+    await conn.query('COMMIT')
+    gzip.end()
+    await once(out, 'finish')
   } catch (err) {
+    gzip.destroy()
+    out.destroy()
     await unlink(full).catch(() => {})
     throw err
+  } finally {
+    await conn.end().catch(() => {})
   }
+
   const { size } = await stat(full)
   return { file, size, created_at: new Date().toISOString() }
 }
 
 export async function listBackups() {
   if (!existsSync(BACKUP_DIR)) return []
-  const files = (await readdir(BACKUP_DIR)).filter((f) => FILE.test(f))
+  const files = (await readdir(BACKUP_DIR)).filter((f) => BACKUP_FILE.test(f))
   const items = await Promise.all(
     files.map(async (file) => {
       const s = await stat(path.join(BACKUP_DIR, file))
@@ -98,12 +115,23 @@ export async function pruneBackups() {
   return removed
 }
 
-/** Restaure une sauvegarde (écrase les données actuelles) */
+/**
+ * Restaure une sauvegarde : REMPLACE toutes les tables présentes dans le fichier.
+ * (MySQL ne permet pas d'annuler un changement de structure : faites une sauvegarde avant — le script s'en charge.)
+ */
 export async function restoreBackup(file) {
-  const full = path.resolve(BACKUP_DIR, file)
-  if (!full.startsWith(BACKUP_DIR + path.sep) || !existsSync(full)) throw new Error(`Sauvegarde introuvable : ${file}`)
-  const { env, database } = pgEnv()
-  await run(pgBin('pg_restore'), ['--clean', '--if-exists', '--no-owner', '--no-privileges', '--single-transaction', `--dbname=${database}`, full], env)
+  if (!BACKUP_FILE.test(file)) throw new Error(`Nom de sauvegarde invalide : ${file}`)
+  const full = path.join(BACKUP_DIR, file)
+  if (!existsSync(full)) throw new Error(`Sauvegarde introuvable : ${file}`)
+  const sql = gunzipSync(await readFile(full)).toString('utf8')
+  if (!sql.startsWith('-- Sauvegarde Gestionnaire Clients')) throw new Error("Ce fichier n'est pas une sauvegarde de l'application")
+  const conn = await openConnection({ multipleStatements: true })
+  try {
+    await conn.query(sql)
+  } finally {
+    await conn.query('SET FOREIGN_KEY_CHECKS = 1').catch(() => {})
+    await conn.end().catch(() => {})
+  }
 }
 
 /** Sauvegarde quotidienne planifiée dans le processus du serveur (BACKUP_HOUR, défaut 2 h) */

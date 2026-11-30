@@ -8,6 +8,7 @@
 #
 #  Prérequis : le domaine pointe déjà vers l'IP du VPS (enregistrement DNS A).
 #  Le script peut être relancé sans risque : il ne recrée pas ce qui existe.
+#  (Pour l'hébergement Node.js mutualisé Hostinger, voir plutôt deploy/DEPLOIEMENT.md.)
 # =====================================================================
 set -Eeuo pipefail
 
@@ -47,9 +48,10 @@ ok "$DOMAIN → $SERVER_IP"
 bold "2/9 · Mises à jour et paquets système"
 export DEBIAN_FRONTEND=noninteractive
 apt-get upgrade -y -qq >/dev/null
-apt-get install -y -qq git nginx postgresql ufw certbot python3-certbot-nginx unattended-upgrades openssl >/dev/null
+apt-get install -y -qq git nginx mariadb-server ufw certbot python3-certbot-nginx unattended-upgrades openssl >/dev/null
+systemctl enable --now mariadb >/dev/null
 dpkg-reconfigure -f noninteractive unattended-upgrades >/dev/null # mises à jour de sécurité automatiques
-ok "nginx, PostgreSQL, certbot, pare-feu, mises à jour automatiques"
+ok "nginx, MariaDB, certbot, pare-feu, mises à jour automatiques"
 
 bold "3/9 · Node.js 22"
 if ! command -v node >/dev/null || [[ "$(node -p 'process.versions.node.split(".")[0]')" -lt 22 ]]; then
@@ -63,7 +65,7 @@ bold "4/9 · Utilisateur système dédié (l'application ne tourne pas en root)"
 id "$APP_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$APP_USER"
 ok "utilisateur « $APP_USER »"
 
-bold "5/9 · Base de données PostgreSQL"
+bold "5/9 · Base de données MariaDB"
 ENV_FILE="$APP_DIR/server/.env"
 if [[ -f "$ENV_FILE" ]] && grep -q '^DATABASE_URL=' "$ENV_FILE"; then
   DB_PASS=$(grep '^DATABASE_URL=' "$ENV_FILE" | sed -E 's#.*://[^:]+:([^@]+)@.*#\1#')
@@ -71,12 +73,16 @@ if [[ -f "$ENV_FILE" ]] && grep -q '^DATABASE_URL=' "$ENV_FILE"; then
 else
   DB_PASS=$(openssl rand -hex 24)
 fi
-if sudo -u postgres psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='$DB_USER'" | grep -q 1; then
-  sudo -u postgres psql -qc "ALTER ROLE $DB_USER WITH LOGIN PASSWORD '$DB_PASS';"
-else
-  sudo -u postgres psql -qc "CREATE ROLE $DB_USER WITH LOGIN PASSWORD '$DB_PASS';"
-fi
-sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='$DB_NAME'" | grep -q 1 || sudo -u postgres createdb -O "$DB_USER" "$DB_NAME"
+# Utilisateur déclaré pour « localhost » (socket) et « 127.0.0.1 » (TCP) : MariaDB les distingue
+mariadb <<SQL
+CREATE DATABASE IF NOT EXISTS \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER IF NOT EXISTS '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
+CREATE USER IF NOT EXISTS '$DB_USER'@'127.0.0.1' IDENTIFIED BY '$DB_PASS';
+ALTER USER '$DB_USER'@'localhost' IDENTIFIED BY '$DB_PASS';
+ALTER USER '$DB_USER'@'127.0.0.1' IDENTIFIED BY '$DB_PASS';
+GRANT ALL PRIVILEGES ON \`$DB_NAME\`.* TO '$DB_USER'@'localhost', '$DB_USER'@'127.0.0.1';
+FLUSH PRIVILEGES;
+SQL
 ok "base « $DB_NAME » (mot de passe aléatoire, accessible uniquement en local)"
 
 bold "6/9 · Récupération de l'application"
@@ -90,7 +96,8 @@ if [[ ! -f "$ENV_FILE" ]]; then
 NODE_ENV=production
 PORT=3000
 CLIENT_URL=https://$DOMAIN
-DATABASE_URL=postgres://$DB_USER:$DB_PASS@localhost:5432/$DB_NAME
+DATABASE_URL=mysql://$DB_USER:$DB_PASS@127.0.0.1:3306/$DB_NAME
+APP_TIMEZONE=Europe/Paris
 
 # Envoi d'emails via Brevo (SMTP & API → onglet SMTP). SMTP_FROM : expéditeur validé dans Brevo.
 SMTP_HOST=smtp-relay.brevo.com

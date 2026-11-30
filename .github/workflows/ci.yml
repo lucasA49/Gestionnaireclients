@@ -10,22 +10,36 @@ permissions:
 
 jobs:
   tests:
+    name: Tests (${{ matrix.db.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
+    strategy:
+      fail-fast: false
+      matrix:
+        db:
+          - { name: 'MariaDB 11.8 (Hostinger)', image: 'mariadb:11.8', health: 'healthcheck.sh --connect --innodb_initialized' }
+          - { name: 'MySQL 8.4', image: 'mysql:8.4', health: 'mysqladmin ping -h 127.0.0.1 -uroot -proot' }
+
     services:
-      postgres:
-        image: postgres:17
+      db:
+        image: ${{ matrix.db.image }}
         env:
-          POSTGRES_USER: gestion
-          POSTGRES_PASSWORD: gestion
-          POSTGRES_DB: gestion_clients_test
-        ports: ['5432:5432']
+          # variables lues par l'image MariaDB et par l'image MySQL
+          MARIADB_ROOT_PASSWORD: root
+          MYSQL_ROOT_PASSWORD: root
+          MARIADB_DATABASE: gestion_clients_test
+          MYSQL_DATABASE: gestion_clients_test
+          MARIADB_USER: gestion
+          MYSQL_USER: gestion
+          MARIADB_PASSWORD: gestion
+          MYSQL_PASSWORD: gestion
+        ports: ['3306:3306']
         options: >-
-          --health-cmd "pg_isready -U gestion"
+          --health-cmd "${{ matrix.db.health }}"
           --health-interval 5s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 20
 
     steps:
       - uses: actions/checkout@v4

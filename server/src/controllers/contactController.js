@@ -85,7 +85,7 @@ export const contactController = {
         contactUpdate.pipeline_stage = 'contacte'
       }
       if (Object.keys(contactUpdate).length) await db.query(buildUpdate('contacts', contact.id, contactUpdate))
-      else await db.query('UPDATE contacts SET updated_at = NOW() WHERE id = $1', [contact.id])
+      else await db.query('UPDATE contacts SET updated_at = NOW(3) WHERE id = ?', [contact.id])
       return created
     })
     res.status(201).json(interaction)

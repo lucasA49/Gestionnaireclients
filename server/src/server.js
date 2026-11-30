@@ -1,8 +1,8 @@
 import app from './app.js'
-import { pool } from './config/db.js'
+import { pool, queryOne } from './config/db.js'
 import { checkEnv } from './config/env.js'
-import { migrationStatus } from './db/migrator.js'
-import { scheduleDailyBackup } from './services/backupService.js'
+import { migrationStatus, runMigrations } from './db/migrator.js'
+import { scheduleDailyBackup, createBackup } from './services/backupService.js'
 
 const PORT = Number(process.env.PORT ?? 3000)
 
@@ -15,11 +15,20 @@ if (errors.length) {
 }
 
 // 2. Base de données joignable et à jour
+//    AUTO_MIGRATE=true (hébergements qui lancent directement ce fichier, ex. Hostinger) :
+//    les migrations en attente sont appliquées ici, après une sauvegarde de sécurité.
 try {
-  const { pending, modified } = await migrationStatus(pool)
+  let { pending, modified } = await migrationStatus()
   if (modified.length) throw new Error(`migration(s) modifiée(s) après application : ${modified.map((m) => m.file).join(', ')}`)
+  if (pending.length && process.env.AUTO_MIGRATE === 'true') {
+    const existing = await queryOne("SELECT COUNT(*) AS n FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name = 'contacts'")
+    if (existing.n > 0) console.log(`💾 Sauvegarde avant migration : ${(await createBackup('avant-migration')).file}`)
+    const applied = await runMigrations()
+    console.log(`✔ ${applied.length} migration(s) appliquée(s) au démarrage`)
+    ;({ pending } = await migrationStatus())
+  }
   if (pending.length) {
-    throw new Error(`${pending.length} migration(s) en attente (${pending.map((m) => m.file).join(', ')}). Lancez : npm run db:migrate`)
+    throw new Error(`${pending.length} migration(s) en attente (${pending.map((m) => m.file).join(', ')}). Lancez : npm run db:migrate (ou AUTO_MIGRATE=true)`)
   }
 } catch (err) {
   console.error(`✖ Base de données : ${err.message}`)

@@ -1,9 +1,10 @@
-import { pool } from '../src/config/db.js'
+import { randomUUID } from 'node:crypto'
+import { pool, openConnection, databaseParams } from '../src/config/db.js'
 import { runMigrations } from '../src/db/migrator.js'
 import { hashPassword } from '../src/utils/crypto.js'
 
 // Garde-fou : les tests vident les tables, ils ne doivent JAMAIS toucher la vraie base
-const dbName = new URL(process.env.DATABASE_URL).pathname.slice(1)
+const dbName = databaseParams().database
 if (!dbName.endsWith('_test')) {
   throw new Error(`Refus d'exécuter les tests sur « ${dbName} » : la base de test doit se terminer par _test`)
 }
@@ -14,12 +15,22 @@ export const USER = { email: 'user@test.local', password: 'User-Test-2026!', nam
 
 /** Base vierge : migrations à jour, tables vidées, paramètres par défaut, 1 admin + 1 utilisateur */
 export async function resetDatabase() {
-  await runMigrations(pool, { log: () => {} })
-  await pool.query('TRUNCATE quote_items, quotes, interactions, contacts, password_tokens, sessions, users RESTART IDENTITY CASCADE')
-  await pool.query('DELETE FROM settings')
-  await pool.query("INSERT INTO settings (id, default_terms) VALUES (1, 'Conditions de test')")
-  for (const [u, role] of [[ADMIN, 'admin'], [USER, 'user']]) {
-    await pool.query('INSERT INTO users (email, name, role, password_hash) VALUES ($1, $2, $3, $4)', [u.email, u.name, role, await hashPassword(u.password)])
+  await runMigrations({ log: () => {} })
+  // MySQL ne sait pas vider des tables liées d'un coup : on suspend les clés étrangères
+  // sur UNE connexion dédiée (le réglage ne concerne que cette session)
+  const conn = await openConnection()
+  try {
+    await conn.query('SET FOREIGN_KEY_CHECKS = 0')
+    for (const t of ['quote_items', 'quotes', 'interactions', 'contacts', 'password_tokens', 'sessions', 'users', 'settings']) {
+      await conn.query(`TRUNCATE TABLE \`${t}\``)
+    }
+    await conn.query('SET FOREIGN_KEY_CHECKS = 1')
+    await conn.query("INSERT INTO settings (id, default_terms) VALUES (1, 'Conditions de test')")
+    for (const [u, role] of [[ADMIN, 'admin'], [USER, 'user']]) {
+      await conn.query('INSERT INTO users (id, email, name, role, password_hash) VALUES (?, ?, ?, ?, ?)', [randomUUID(), u.email, u.name, role, await hashPassword(u.password)])
+    }
+  } finally {
+    await conn.end()
   }
 }
 

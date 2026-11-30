@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { computeTotals, lineHt } from '../features/quotes/totals.js'
 // Calcul de référence du serveur : l'aperçu doit afficher exactement les mêmes montants que le PDF
-import { computeTotals as serverTotals } from '../../../server/src/models/quoteModel.js'
+import { computeTotals as serverTotals } from '../../../server/src/utils/totals.js'
 
 const items = [
   { quantity: 1, unit_price: 2500, vat_rate: 20 },

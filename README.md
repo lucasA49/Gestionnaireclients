@@ -8,7 +8,7 @@ Logiciel interne de gestion clients avec suivi des interactions et relances.
 |----------|-----------------------------------------|
 | Frontend | React 19 + Vite + Tailwind CSS v4 + React Router |
 | Backend  | Node.js + Express 5, architecture MVC   |
-| BDD      | PostgreSQL                              |
+| BDD      | MySQL / MariaDB (Hostinger)             |
 
 ## Fonctionnalités
 
@@ -31,7 +31,7 @@ client/src/
   lib/                  # Constantes (listes de choix) et formatage
 
 server/src/
-  config/               # Connexion PostgreSQL, listes de valeurs autorisées
+  config/               # Connexion MySQL/MariaDB, sécurité, listes de valeurs autorisées
   models/               # M : requêtes SQL
   controllers/          # C : validation + logique
   routes/               # URL -> contrôleur
@@ -43,15 +43,20 @@ server/test/            # Tests automatisés
 
 ## Démarrage (développement)
 
-Prérequis : Node.js ≥ 22.9 et PostgreSQL (Postgres.app sur macOS).
+Prérequis : Node.js ≥ 22.9 et MySQL ≥ 8 ou MariaDB ≥ 10.6 (macOS : `brew install mysql && brew services start mysql`).
 
 ```bash
-# 1. Base de données (une fois)
-psql -d postgres -c "CREATE ROLE gestion WITH LOGIN PASSWORD 'gestion';"
-createdb -O gestion gestion_clients
-createdb -O gestion gestion_clients_test      # pour les tests automatisés
+# 1. Bases de données (une fois)
+mysql -uroot <<'SQL'
+CREATE DATABASE gestion_clients      CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE DATABASE gestion_clients_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+CREATE USER 'gestion'@'localhost' IDENTIFIED BY 'gestion';
+CREATE USER 'gestion'@'127.0.0.1' IDENTIFIED BY 'gestion';
+GRANT ALL ON gestion_clients.*      TO 'gestion'@'localhost', 'gestion'@'127.0.0.1';
+GRANT ALL ON gestion_clients_test.* TO 'gestion'@'localhost', 'gestion'@'127.0.0.1';
+SQL
 
-# 2. Installation
+# 2. Installation (racine, server/ et client/)
 npm run install:all
 cp server/.env.example server/.env            # puis adapter si besoin
 

@@ -7,12 +7,13 @@
     "node": ">=22.9"
   },
   "scripts": {
-    "install:all": "npm ci && npm ci --prefix server && npm ci --prefix client",
+    "install:all": "npm install && npm install --prefix server && npm install --prefix client",
     "dev": "concurrently -k -n api,web -c blue,magenta \"npm run dev --prefix server\" \"npm run dev --prefix client\"",
-    "build": "npm run build --prefix client",
+    "build": "npm ci --prefix server --omit=dev --no-audit --no-fund && npm ci --prefix client --include=dev --no-audit --no-fund && npm run build --prefix client",
     "migrate": "npm run db:migrate --prefix server",
     "start": "npm run db:migrate --prefix server && cd server && NODE_ENV=production node --env-file-if-exists=.env src/server.js",
-    "test": "npm test --prefix server && npm test --prefix client"
+    "test": "npm test --prefix server && npm test --prefix client",
+    "build:client": "npm run build --prefix client"
   },
   "devDependencies": {
     "concurrently": "^10.0.7"

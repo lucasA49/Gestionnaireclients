@@ -1,26 +1,103 @@
 # Mise en production
 
-## Installation rapide sur Hostinger (recommandé)
+L'application utilise **MySQL / MariaDB**. Deux façons de la mettre en ligne chez Hostinger :
 
-> ⚠️ Il faut un **VPS** (ex. offre « KVM 1 »). Les hébergements web mutualisés Hostinger
-> ne proposent pas PostgreSQL et ne conviennent pas.
+| | Hébergement Node.js (recommandé) | VPS |
+|---|---|---|
+| Offre Hostinger | Business / Cloud (« Node.js Web App ») | VPS KVM |
+| Base de données | MySQL de l'hébergement (MariaDB) | MariaDB installé par le script |
+| Administration serveur | aucune | à votre charge (mises à jour, pare-feu…) |
+| HTTPS | fourni par Hostinger | Let's Encrypt (installé par le script) |
+
+---
+
+## A. Hébergement Node.js Hostinger
+
+### 1. Créer la base MySQL (hPanel → *Bases de données* → *Bases de données MySQL*)
+Créez une base, un utilisateur et un **mot de passe fort**. Notez :
+- le **nom de la base** et le **nom d'utilisateur** (préfixés, ex. `u123456789_gestion`) ;
+- le **mot de passe** ;
+- l'**hôte** : en général `localhost` (affiché sur la même page).
+
+### 2. Créer l'application Node.js (hPanel → *Sites web* → *Ajouter* → *Node.js*)
+Importez le dépôt GitHub `lucasA49/Gestionnaireclients`, branche `main`, puis :
+
+| Réglage | Valeur |
+|---|---|
+| Version de Node.js | **22** |
+| Commande d'installation | `npm install` |
+| Commande de build | `npm run build` (installe les dépendances de `server/` et `client/`, puis compile l'interface) |
+| Commande de démarrage | `npm start` (si le champ existe) |
+| Fichier d'entrée | `server/src/server.js` (si on vous demande un fichier) |
+
+### 3. Variables d'environnement (dans les réglages de l'application)
+
+| Variable | Valeur |
+|---|---|
+| `NODE_ENV` | `production` |
+| `CLIENT_URL` | `https://votre-domaine.fr` (l'adresse exacte du site, en https) |
+| `DB_HOST` | l'hôte noté à l'étape 1 (souvent `localhost`) |
+| `DB_PORT` | `3306` |
+| `DB_USER` | l'utilisateur MySQL |
+| `DB_PASSWORD` | le mot de passe, **collé tel quel** (pas besoin d'encoder les symboles) |
+| `DB_NAME` | le nom de la base |
+| `AUTO_MIGRATE` | `true` (crée / met à jour les tables au démarrage, avec sauvegarde avant) |
+| `APP_TIMEZONE` | `Europe/Paris` |
+| `SMTP_HOST` | `smtp-relay.brevo.com` |
+| `SMTP_PORT` | `587` |
+| `SMTP_USER` | votre identifiant SMTP Brevo |
+| `SMTP_PASS` | votre clé SMTP Brevo |
+| `SMTP_FROM` | `Mon Entreprise <contact@votre-domaine.fr>` (expéditeur validé dans Brevo) |
+
+> Les secrets (mots de passe, clé SMTP) se saisissent **uniquement** dans hPanel — jamais dans le code ni sur GitHub.
+
+### 4. Déployer
+Lancez le déploiement. Au démarrage, l'application vérifie sa configuration, crée les tables
+(`AUTO_MIGRATE`) puis répond sur `https://votre-domaine.fr/api/health` → `{"status":"ok"}`.
+En cas d'erreur, le message exact apparaît dans les **journaux** de l'application (hPanel).
+
+### 5. Créer votre compte administrateur
+Il n'y a pas d'inscription publique. Deux possibilités :
+
+- **Par SSH** (hPanel → *Avancé* → *Accès SSH*) : dans le dossier de l'application,
+  ```bash
+  cd server && npm run create-admin
+  ```
+  (les variables DB_* doivent être disponibles dans ce terminal : `export DB_HOST=… DB_USER=…` ou un fichier `server/.env`)
+- **Depuis votre ordinateur** : hPanel → *Bases de données* → *MySQL distant* → autorisez votre IP, puis
+  ```bash
+  cd server
+  DB_HOST=<hôte distant indiqué par Hostinger> DB_USER=… DB_PASSWORD=… DB_NAME=… npm run create-admin
+  ```
+  Ajoutez `DATABASE_SSL=true` si le serveur accepte les connexions chiffrées (recommandé hors réseau local).
+  Retirez ensuite votre IP des accès distants.
+
+### 6. Finaliser
+- *Paramètres* : informations de l'entreprise (SIRET, adresse, IBAN…) pour les devis.
+- *Paramètres → Envoi des emails → Envoyer un test*.
+- Brevo : si le **blocage des IP** est actif, l'IP d'envoi d'un hébergement mutualisé est partagée et peut changer :
+  désactivez ce blocage (Brevo → *Sécurité* → *IP autorisées*) et gardez la clé SMTP strictement confidentielle.
+
+### Sauvegardes sur l'hébergement Node.js
+- La sauvegarde automatique de l'application tourne chaque nuit, mais le dossier de l'application peut être
+  remplacé lors d'un redéploiement : **téléchargez-les** régulièrement (*Paramètres → Sauvegardes → ⬇*).
+- Hostinger sauvegarde aussi vos bases MySQL (hPanel → *Fichiers* → *Sauvegardes*).
+- Une sauvegarde `.sql.gz` se restaure avec `npm run db:restore` ou via **phpMyAdmin** (*Importer*).
+
+### Mettre à jour
+Poussez sur GitHub puis relancez le déploiement dans hPanel : `AUTO_MIGRATE` applique les nouvelles migrations
+(après une sauvegarde automatique).
+
+---
+
+## B. VPS Hostinger (alternative)
 
 ### 1. Commander et préparer le VPS (hPanel)
-1. Commandez un VPS, système **Ubuntu 24.04** (sans panneau de contrôle).
-2. Définissez un mot de passe root solide — ou mieux, ajoutez votre clé SSH.
-3. Notez l'**adresse IP** du VPS.
+1. VPS sous **Ubuntu 24.04** (sans panneau de contrôle) ; mot de passe root solide ou clé SSH.
+2. Notez l'**adresse IP**, et créez un enregistrement DNS **A** `crm` → *IP du VPS*.
 
-### 2. Faire pointer un nom de domaine vers le VPS
-Dans hPanel → *Domaines* → *DNS / Nameservers*, ajoutez un enregistrement :
-
-| Type | Nom | Valeur | TTL |
-|---|---|---|---|
-| A | `crm` | *IP du VPS* | 3600 |
-
-→ l'application sera sur `https://crm.mondomaine.fr`. Attendez quelques minutes la propagation.
-
-### 3. Lancer l'installation automatique
-Connectez-vous au VPS (hPanel → VPS → **Terminal du navigateur**, ou `ssh root@IP`) puis :
+### 2. Installation automatique
+Depuis le terminal du VPS (hPanel → VPS → *Terminal du navigateur*, ou `ssh root@IP`) :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/lucasA49/Gestionnaireclients/main/deploy/install-vps.sh -o install-vps.sh
@@ -28,101 +105,37 @@ less install-vps.sh                                   # (conseillé) relire le s
 bash install-vps.sh crm.mondomaine.fr vous@email.fr   # domaine + email pour le certificat HTTPS
 ```
 
-Le script (≈ 5 min) installe Node.js, PostgreSQL, nginx ; crée un utilisateur système dédié,
-une base avec un mot de passe aléatoire, compile l'application, active **HTTPS** (Let's Encrypt,
-renouvelé automatiquement), le **pare-feu** et les **mises à jour de sécurité automatiques**.
-Il peut être relancé sans risque.
+Le script installe Node.js 22, MariaDB et nginx ; crée un utilisateur système dédié, une base avec un
+mot de passe aléatoire ; compile l'application ; active HTTPS (Let's Encrypt), le pare-feu et les mises à
+jour de sécurité automatiques. Il peut être relancé sans risque.
 
-### 4. Finaliser
+### 3. Finaliser
 ```bash
 sudo -u crm bash -lc 'cd /home/crm/app/server && npm run create-admin'   # votre compte admin
-sudo -u crm nano /home/crm/app/server/.env                               # SMTP_USER, SMTP_PASS, SMTP_FROM (Brevo)
+sudo -u crm nano /home/crm/app/server/.env                               # SMTP_USER, SMTP_PASS, SMTP_FROM
 sudo -u crm pm2 reload gestion-clients --update-env
 ```
-Puis ouvrez `https://crm.mondomaine.fr` → *Paramètres* : vos informations d'entreprise, et
-*Envoi des emails → Envoyer un test*.
+Sur un VPS, l'IP est fixe : autorisez-la dans Brevo (*Sécurité → IP autorisées*).
 
-### Mettre à jour plus tard
+### Mettre à jour
 ```bash
 sudo -u crm bash /home/crm/app/deploy/update.sh
 ```
-(récupère le code, compile, sauvegarde la base, applique les migrations, redémarre sans coupure)
+
+### Sauvegardes sur le VPS
+Automatiques chaque nuit dans `/home/crm/app/server/backups/` (14 jours). Copiez-les hors du serveur :
+`rsync -a vps:/home/crm/app/server/backups/ ~/sauvegardes-crm/`.
 
 ---
-
-## Installation manuelle (autre hébergeur)
-
-Guide pour un serveur Linux (Ubuntu / Debian) avec un nom de domaine, par ex. `crm.mondomaine.fr`.
-
-## 1. Prérequis sur le serveur
-
-```bash
-# Node.js 22 LTS
-curl -fsSL https://deb.nodesource.com/setup_22.x | sudo -E bash - && sudo apt install -y nodejs
-# PostgreSQL, nginx, certbot
-sudo apt install -y postgresql nginx certbot python3-certbot-nginx
-sudo npm install -g pm2
-```
-
-## 2. Base de données (mot de passe fort obligatoire)
-
-```bash
-sudo -u postgres psql -c "CREATE ROLE gestion WITH LOGIN PASSWORD 'UN-MOT-DE-PASSE-LONG-ET-ALEATOIRE';"
-sudo -u postgres createdb -O gestion gestion_clients
-```
-
-## 3. Application
-
-```bash
-git clone https://github.com/lucasA49/Gestionnaireclients.git && cd Gestionnaireclients
-npm run install:all
-cp server/.env.example server/.env && chmod 600 server/.env
-nano server/.env      # NODE_ENV=production, CLIENT_URL=https://crm.mondomaine.fr, DATABASE_URL, SMTP_*
-npm run build         # compile l'interface (servie par l'API)
-npm run migrate       # crée / met à jour les tables
-cd server && npm run create-admin && cd ..
-pm2 start ecosystem.config.cjs && pm2 save && pm2 startup   # redémarre seul au reboot
-```
-
-## 4. HTTPS
-
-```bash
-sudo cp deploy/nginx.conf /etc/nginx/sites-available/gestion-clients   # adapter le domaine
-sudo ln -s /etc/nginx/sites-available/gestion-clients /etc/nginx/sites-enabled/
-sudo certbot --nginx -d crm.mondomaine.fr
-sudo nginx -t && sudo systemctl reload nginx
-```
-
-Fermez tout sauf SSH / HTTP / HTTPS : `sudo ufw allow OpenSSH && sudo ufw allow 'Nginx Full' && sudo ufw enable`.
-PostgreSQL ne doit **pas** être exposé sur Internet (écoute sur `localhost` par défaut).
-
-## 5. Mise à jour
-
-```bash
-git pull && npm run install:all && npm run build && npm run migrate && pm2 reload gestion-clients
-```
-
-`npm run migrate` fait une sauvegarde automatique avant d'appliquer une migration.
-
-## 6. Sauvegardes
-
-- Automatiques chaque nuit à 2 h dans `server/backups/` (conservées 14 jours — `BACKUP_HOUR`, `BACKUP_RETENTION_DAYS`).
-- Manuelles : `npm run db:backup --prefix server` ou depuis *Paramètres → Sauvegardes*.
-- **Copiez-les hors du serveur** (une sauvegarde sur le même disque ne protège pas d'une panne) :
-  `rsync -a serveur:Gestionnaireclients/server/backups/ ~/sauvegardes-crm/` (tâche cron sur une autre machine).
-- Restauration : `npm run db:restore --prefix server` (liste) puis `npm run db:restore --prefix server -- <fichier>`.
-
-## 7. Supervision
-
-- `pm2 logs gestion-clients`, `pm2 monit`
-- `https://crm.mondomaine.fr/api/health` répond `{"status":"ok"}` si l'API et la base fonctionnent.
 
 ## Emails avec Brevo
 
 1. Compte gratuit sur brevo.com (300 emails / jour).
-2. *Expéditeurs, domaines et IP dédiées* : ajoutez votre adresse d'envoi. Pour une bonne délivrabilité
-   (éviter les spams), **authentifiez votre domaine** : Brevo fournit des enregistrements DNS
-   (DKIM, DMARC) à ajouter dans la zone DNS de votre domaine chez Hostinger.
-3. *SMTP & API* → onglet *SMTP* : identifiant SMTP + « Générer une nouvelle clé SMTP ».
-4. Dans `server/.env` : `SMTP_USER`, `SMTP_PASS` (la clé), `SMTP_FROM="Mon Entreprise <contact@mondomaine.fr>"`,
-   puis redémarrez l'API et testez depuis *Paramètres → Envoi des emails*.
+2. *Expéditeurs, domaines et IP dédiées* : ajoutez votre adresse d'envoi. Pour éviter les spams,
+   **authentifiez votre domaine** (Brevo fournit des enregistrements DNS DKIM / DMARC à ajouter chez Hostinger).
+3. *SMTP & API* → onglet *SMTP* : identifiant + « Générer une nouvelle clé SMTP ».
+4. Renseignez `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, redémarrez, puis testez depuis *Paramètres*.
+
+## Supervision
+`https://votre-domaine.fr/api/health` répond `{"status":"ok"}` quand l'application et la base fonctionnent
+(`503` si la base est injoignable).

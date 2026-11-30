@@ -6,6 +6,7 @@ import { HttpError } from '../middlewares/errorHandler.js'
 import { pick, required, assertUuid } from '../utils/validate.js'
 import { buildQuotePdf } from '../services/pdfService.js'
 import { isMailConfigured, sendMail } from '../services/mailService.js'
+import { today, addDays } from '../utils/dates.js'
 
 const ENUM_MAP = { status: 'quote_status' }
 
@@ -21,12 +22,6 @@ function parseItems(items) {
     if ([quantity, unit_price, vat_rate].some(Number.isNaN)) throw new HttpError(400, `Ligne ${i + 1} : montant invalide`)
     return { description, quantity, unit_price, vat_rate, unit: it.unit ? String(it.unit).trim() : null }
   })
-}
-
-const addDays = (isoDate, days) => {
-  const d = new Date(`${isoDate}T12:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + days)
-  return d.toISOString().slice(0, 10)
 }
 
 async function findOr404(id) {
@@ -65,7 +60,7 @@ export const quoteController = {
     required(data, ['contact_id'])
     assertUuid(data.contact_id)
     const items = parseItems(req.body.items ?? [])
-    data.issue_date ??= new Date().toISOString().slice(0, 10)
+    data.issue_date ??= today() // date du jour dans le fuseau de l'entreprise
     data.valid_until ??= addDays(data.issue_date, settings.quote_validity_days)
     data.terms ??= settings.default_terms
     const id = await QuoteModel.create(data, items, { prefix: settings.quote_prefix, vatExempt: settings.vat_exempt })
@@ -91,7 +86,7 @@ export const quoteController = {
   async duplicate(req, res) {
     const quote = await findOr404(req.params.id)
     const settings = await SettingsModel.get()
-    const issue_date = new Date().toISOString().slice(0, 10)
+    const issue_date = today()
     const id = await QuoteModel.create(
       {
         contact_id: quote.contact_id,

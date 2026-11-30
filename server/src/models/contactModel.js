@@ -1,5 +1,5 @@
-import { query } from '../config/db.js'
-import { buildInsert, buildUpdate } from '../utils/sql.js'
+import { query, queryOne } from '../config/db.js'
+import { buildInsert, buildUpdate, likeTerm } from '../utils/sql.js'
 
 export const CONTACT_FIELDS = [
   'kind', 'first_name', 'last_name', 'job_title', 'email', 'phone',
@@ -9,17 +9,14 @@ export const CONTACT_FIELDS = [
   'billing_frequency', 'auto_renew', 'notice_days', 'notes',
 ]
 
-// Colonnes calculées utiles aux listes : dernière relance + nombre d'échanges
+// Colonnes calculées utiles aux listes : dernière relance + nombre d'échanges.
+// (sous-requêtes corrélées : LEFT JOIN LATERAL n'existe pas sur MariaDB)
 const LIST_SELECT = `
   SELECT c.*,
-         li.occurred_at AS last_interaction_at,
-         li.channel     AS last_interaction_channel,
-         (SELECT COUNT(*) FROM interactions i WHERE i.contact_id = c.id) AS interaction_count
+         (SELECT i.occurred_at FROM interactions i WHERE i.contact_id = c.id ORDER BY i.occurred_at DESC, i.created_at DESC LIMIT 1) AS last_interaction_at,
+         (SELECT i.channel     FROM interactions i WHERE i.contact_id = c.id ORDER BY i.occurred_at DESC, i.created_at DESC LIMIT 1) AS last_interaction_channel,
+         (SELECT COUNT(*)      FROM interactions i WHERE i.contact_id = c.id) AS interaction_count
   FROM contacts c
-  LEFT JOIN LATERAL (
-    SELECT occurred_at, channel FROM interactions i
-    WHERE i.contact_id = c.id ORDER BY occurred_at DESC LIMIT 1
-  ) li ON TRUE
 `
 
 export const ContactModel = {
@@ -27,45 +24,43 @@ export const ContactModel = {
     const where = []
     const values = []
     if (kind) {
+      where.push('c.kind = ?')
       values.push(kind)
-      where.push(`c.kind = $${values.length}`)
     }
     if (stage) {
+      where.push('c.pipeline_stage = ?')
       values.push(stage)
-      where.push(`c.pipeline_stage = $${values.length}`)
     }
     if (status) {
+      where.push('c.client_status = ?')
       values.push(status)
-      where.push(`c.client_status = $${values.length}`)
     }
     if (search) {
-      values.push(`%${search}%`)
-      const p = `$${values.length}`
-      where.push(`(c.first_name ILIKE ${p} OR c.last_name ILIKE ${p} OR c.company ILIKE ${p} OR c.email ILIKE ${p})`)
+      // Collation utf8mb4_unicode_ci : recherche insensible à la casse et aux accents
+      const term = likeTerm(search)
+      where.push('(c.first_name LIKE ? OR c.last_name LIKE ? OR c.company LIKE ? OR c.email LIKE ?)')
+      values.push(term, term, term, term)
     }
-    const sql = `${LIST_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.updated_at DESC`
-    const { rows } = await query(sql, values)
-    return rows
+    return query(`${LIST_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.updated_at DESC, c.id`, values)
   },
 
   async findById(id) {
-    const { rows } = await query(`${LIST_SELECT} WHERE c.id = $1`, [id])
-    return rows[0] ?? null
+    return queryOne(`${LIST_SELECT} WHERE c.id = ?`, [id])
   },
 
   async create(data) {
-    const { rows } = await query(buildInsert('contacts', data))
-    return rows[0]
+    const insert = buildInsert('contacts', data)
+    await query(insert)
+    return this.findById(insert.id)
   },
 
   async update(id, data) {
-    if (Object.keys(data).length === 0) return this.findById(id)
-    const { rows } = await query(buildUpdate('contacts', id, data))
-    return rows[0] ?? null
+    if (Object.keys(data).length) await query(buildUpdate('contacts', id, data))
+    return this.findById(id)
   },
 
   async convertToClient(id, data) {
-    const { rows } = await query(
+    await query(
       buildUpdate('contacts', id, {
         ...data,
         kind: 'client',
@@ -73,22 +68,20 @@ export const ContactModel = {
         converted_at: new Date(),
       }),
     )
-    return rows[0] ?? null
+    return this.findById(id)
   },
 
   async remove(id) {
-    const { rowCount } = await query('DELETE FROM contacts WHERE id = $1', [id])
-    return rowCount > 0
+    return (await query('DELETE FROM contacts WHERE id = ?', [id])).affectedRows > 0
   },
 
   // Agenda des relances (prospects + clients)
   async findFollowUps() {
-    const { rows } = await query(`
+    return query(`
       ${LIST_SELECT}
       WHERE c.next_follow_up_at IS NOT NULL
         AND (c.kind = 'client' OR c.pipeline_stage <> 'perdu')
-      ORDER BY c.next_follow_up_at ASC
+      ORDER BY c.next_follow_up_at ASC, c.id
     `)
-    return rows
   },
 }

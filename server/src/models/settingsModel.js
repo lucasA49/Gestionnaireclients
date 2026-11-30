@@ -1,4 +1,4 @@
-import { query } from '../config/db.js'
+import { query, queryOne } from '../config/db.js'
 import { buildUpdate } from '../utils/sql.js'
 
 export const SETTINGS_FIELDS = [
@@ -9,13 +9,11 @@ export const SETTINGS_FIELDS = [
 
 export const SettingsModel = {
   async get() {
-    const { rows } = await query('SELECT * FROM settings WHERE id = 1')
-    return rows[0]
+    return queryOne('SELECT * FROM settings WHERE id = 1')
   },
 
   async update(data) {
-    if (Object.keys(data).length === 0) return this.get()
-    const { rows } = await query(buildUpdate('settings', 1, data))
-    return rows[0]
+    if (Object.keys(data).length) await query(buildUpdate('settings', 1, data))
+    return this.get()
   },
 }

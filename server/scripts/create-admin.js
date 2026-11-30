@@ -1,7 +1,8 @@
 // Crée (ou réinitialise) un compte administrateur en ligne de commande.
 // Usage : npm run create-admin
 import readline from 'node:readline'
-import { pool } from '../src/config/db.js'
+import { randomUUID } from 'node:crypto'
+import { pool, query } from '../src/config/db.js'
 import { hashPassword, passwordPolicyError } from '../src/utils/crypto.js'
 
 const rl = readline.createInterface({ input: process.stdin, output: process.stdout, terminal: true })
@@ -42,15 +43,16 @@ try {
   }
 
   const hash = await hashPassword(password)
-  const { rows } = await pool.query(
-    `INSERT INTO users (email, name, role, password_hash, password_changed_at)
-     VALUES ($1, $2, 'admin', $3, NOW())
-     ON CONFLICT (email) DO UPDATE SET role = 'admin', is_active = TRUE, password_hash = $3,
-       password_changed_at = NOW(), failed_attempts = 0, locked_until = NULL, updated_at = NOW()
-     RETURNING (xmax = 0) AS created`,
-    [email, name, hash],
+  // Crée le compte, ou le promeut administrateur avec ce nouveau mot de passe s'il existe déjà
+  const result = await query(
+    `INSERT INTO users (id, email, name, role, password_hash, password_changed_at)
+     VALUES (?, ?, ?, 'admin', ?, NOW(3))
+     ON DUPLICATE KEY UPDATE role = 'admin', is_active = 1, password_hash = ?,
+       password_changed_at = NOW(3), failed_attempts = 0, locked_until = NULL, updated_at = NOW(3)`,
+    [randomUUID(), email, name, hash, hash],
   )
-  console.log(rows[0].created ? `\n✔ Administrateur ${email} créé.` : `\n✔ Compte ${email} mis à jour (admin, nouveau mot de passe).`)
+  // MySQL : affectedRows = 1 pour une création, 2 pour une mise à jour
+  console.log(result.affectedRows === 1 ? `\n✔ Administrateur ${email} créé.` : `\n✔ Compte ${email} mis à jour (admin, nouveau mot de passe).`)
 } catch (err) {
   console.error(`\n✖ ${err.message}`)
   process.exitCode = 1

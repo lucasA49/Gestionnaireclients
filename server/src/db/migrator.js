@@ -2,17 +2,24 @@ import { readdir, readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { openConnection } from '../config/db.js'
 
 // ---------------------------------------------------------------
 //  Migrations SQL versionnées : db/migrations/NNN_nom.sql
-//  - appliquées dans l'ordre, chacune dans une transaction
+//  - appliquées dans l'ordre, une seule fois chacune
 //  - une migration déjà appliquée ne doit JAMAIS être modifiée
 //    (contrôle par somme de contrôle) : on en crée une nouvelle
+//
+//  ⚠️ MySQL / MariaDB valident automatiquement chaque CREATE / ALTER / DROP
+//  (pas de retour arrière possible sur la structure). D'où :
+//    - écrire des migrations relançables (CREATE TABLE IF NOT EXISTS, INSERT IGNORE…)
+//    - une sauvegarde est faite avant d'appliquer (scripts/migrate.js)
 // ---------------------------------------------------------------
 
 export const MIGRATIONS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../db/migrations')
 const FILE = /^(\d{3,})_([a-z0-9_]+)\.sql$/
-const LOCK_ID = 727_100_001 // verrou : empêche deux migrations simultanées
+const LOCK_NAME = 'gestion_clients_migrations' // verrou : empêche deux migrations simultanées
+const LOCK_TIMEOUT_S = 30
 
 const checksum = (sql) => createHash('sha256').update(sql.replace(/\r\n/g, '\n')).digest('hex')
 
@@ -30,21 +37,21 @@ export async function loadMigrations(dir = MIGRATIONS_DIR) {
   return migrations
 }
 
-async function ensureTable(db) {
-  await db.query(`
+async function ensureTable(conn) {
+  await conn.query(`
     CREATE TABLE IF NOT EXISTS schema_migrations (
-      version    VARCHAR(20) PRIMARY KEY,
+      version    VARCHAR(20)  NOT NULL,
       name       VARCHAR(200) NOT NULL,
-      checksum   CHAR(64) NOT NULL,
-      applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )`)
+      \`checksum\` CHAR(64)   NOT NULL,
+      applied_at DATETIME(3)  NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+      PRIMARY KEY (version)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci`)
 }
 
-/** État des migrations : appliquées, en attente, et modifiées après coup */
-export async function migrationStatus(pool, dir) {
+async function statusWith(conn, dir) {
   const migrations = await loadMigrations(dir)
-  await ensureTable(pool)
-  const { rows } = await pool.query('SELECT version, checksum FROM schema_migrations')
+  await ensureTable(conn)
+  const [rows] = await conn.query('SELECT version, `checksum` FROM schema_migrations')
   const applied = new Map(rows.map((r) => [r.version, r.checksum]))
   return {
     migrations,
@@ -54,12 +61,25 @@ export async function migrationStatus(pool, dir) {
   }
 }
 
-/** Applique les migrations en attente. Renvoie la liste des migrations appliquées. */
-export async function runMigrations(pool, { dir, log = console.log } = {}) {
-  const client = await pool.connect()
+/** État des migrations : appliquées, en attente, et modifiées après coup */
+export async function migrationStatus(dir) {
+  const conn = await openConnection()
   try {
-    await client.query('SELECT pg_advisory_lock($1)', [LOCK_ID])
-    const { pending, modified } = await migrationStatus(client, dir)
+    return await statusWith(conn, dir)
+  } finally {
+    await conn.end()
+  }
+}
+
+/** Applique les migrations en attente. Renvoie la liste des migrations appliquées. */
+export async function runMigrations({ dir, log = console.log } = {}) {
+  // Connexion dédiée : seule connexion autorisée à exécuter un fichier SQL complet (plusieurs requêtes)
+  const conn = await openConnection({ multipleStatements: true })
+  try {
+    const [[lock]] = await conn.query('SELECT GET_LOCK(?, ?) AS ok', [LOCK_NAME, LOCK_TIMEOUT_S])
+    if (lock.ok !== 1) throw new Error('Une autre migration est déjà en cours (verrou non obtenu)')
+
+    const { pending, modified } = await statusWith(conn, dir)
     if (modified.length) {
       throw new Error(
         `Migration(s) déjà appliquée(s) mais modifiée(s) depuis : ${modified.map((m) => m.file).join(', ')}.\n` +
@@ -69,18 +89,19 @@ export async function runMigrations(pool, { dir, log = console.log } = {}) {
     for (const m of pending) {
       log(`→ ${m.file}`)
       try {
-        await client.query('BEGIN')
-        await client.query(m.sql)
-        await client.query('INSERT INTO schema_migrations (version, name, checksum) VALUES ($1, $2, $3)', [m.version, m.name, m.checksum])
-        await client.query('COMMIT')
+        await conn.query(m.sql)
       } catch (err) {
-        await client.query('ROLLBACK')
-        throw new Error(`Échec de ${m.file} (aucune modification appliquée pour ce fichier) : ${err.message}`)
+        throw new Error(
+          `Échec de ${m.file} : ${err.message}\n` +
+            'Les instructions précédant l’erreur ont pu être appliquées (MySQL ne peut pas annuler un changement de structure). ' +
+            'Corrigez la migration pour qu’elle soit relançable, ou restaurez la sauvegarde faite juste avant.',
+        )
       }
+      await conn.query('INSERT INTO schema_migrations (version, name, `checksum`) VALUES (?, ?, ?)', [m.version, m.name, m.checksum])
     }
     return pending
   } finally {
-    await client.query('SELECT pg_advisory_unlock($1)', [LOCK_ID]).catch(() => {})
-    client.release()
+    await conn.query('SELECT RELEASE_LOCK(?)', [LOCK_NAME]).catch(() => {})
+    await conn.end()
   }
 }
