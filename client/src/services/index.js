@@ -27,6 +27,7 @@ export const quoteService = {
 export const settingsService = {
   get: () => api.get('/settings'),
   update: (data) => api.put('/settings', data),
+  testEmail: () => api.post('/settings/test-email'),
 }
 
 export const dashboardService = {

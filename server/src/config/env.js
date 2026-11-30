@@ -19,7 +19,10 @@ export function checkEnv() {
     if (origins.some((o) => !o.startsWith('https://'))) errors.push('En production, CLIENT_URL doit être en https://')
     if (/gestion:gestion@/.test(process.env.DATABASE_URL ?? '')) errors.push('Mot de passe PostgreSQL par défaut : changez-le en production')
   }
-  if (!process.env.SMTP_HOST) warnings.push('SMTP non configuré : les emails (invitations, mot de passe oublié, devis) ne seront pas envoyés')
+  const smtp = ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM']
+  const missing = smtp.filter((k) => !process.env[k])
+  if (missing.length === smtp.length) warnings.push('SMTP non configuré : les emails (invitations, mot de passe oublié, devis) ne seront pas envoyés')
+  else if (missing.length) warnings.push(`SMTP incomplet, envoi désactivé : renseignez ${missing.join(', ')}`)
 
   return { errors, warnings }
 }

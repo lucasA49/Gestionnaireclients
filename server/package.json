@@ -12,7 +12,8 @@
     "db:new-migration": "node scripts/new-migration.js",
     "db:backup": "node --env-file=.env scripts/backup.js",
     "db:restore": "node --env-file=.env scripts/restore.js",
-    "test": "node --env-file=.env.test --test --test-concurrency=1 'test/**/*.test.js'"
+    "test": "node --env-file=.env.test --test --test-concurrency=1 'test/**/*.test.js'",
+    "set-smtp-key": "node scripts/set-smtp-key.js"
   },
   "keywords": [],
   "author": "",

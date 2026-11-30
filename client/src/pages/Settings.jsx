@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
-import { Save, Building2, MapPin, Landmark, FileText, Mail, CheckCircle2, Info } from 'lucide-react'
+import { Save, Building2, MapPin, Landmark, FileText } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
 import { Card, CardHeader } from '../components/ui/Card.jsx'
@@ -10,6 +10,7 @@ import { useFetch } from '../hooks/useFetch.js'
 import { settingsService } from '../services/index.js'
 import { VAT_RATES } from '../lib/constants.js'
 import BackupsCard from '../features/settings/BackupsCard.jsx'
+import EmailCard from '../features/settings/EmailCard.jsx'
 
 const LEGAL_FORMS = ['Micro-entreprise', 'EI', 'EURL', 'SASU', 'SAS', 'SARL', 'SA', 'Association'].map((v) => ({ value: v, label: v }))
 
@@ -144,26 +145,7 @@ export default function Settings() {
             </div>
           </Card>
 
-          <Card>
-            <CardHeader icon={Mail} title="Envoi des devis par email" />
-            <div className="p-5">
-              {data.mail_configured ? (
-                <p className="flex items-center gap-2 text-sm text-emerald-700">
-                  <CheckCircle2 className="size-4" /> Envoi direct activé : les devis partent en pièce jointe depuis l'application.
-                </p>
-              ) : (
-                <div className="flex gap-3 text-sm text-slate-600">
-                  <Info className="mt-0.5 size-4 shrink-0 text-sky-500" />
-                  <div>
-                    <p>
-                      Non configuré. Renseignez <code className="rounded bg-slate-100 px-1 text-xs">SMTP_HOST</code>, <code className="rounded bg-slate-100 px-1 text-xs">SMTP_USER</code>, <code className="rounded bg-slate-100 px-1 text-xs">SMTP_PASS</code>… dans <code className="rounded bg-slate-100 px-1 text-xs">server/.env</code> puis redémarrez l'API.
-                    </p>
-                    <p className="mt-1 text-slate-500">En attendant, vous pouvez télécharger le PDF et l'envoyer depuis votre messagerie.</p>
-                  </div>
-                </div>
-              )}
-            </div>
-          </Card>
+          <EmailCard configured={data.mail_configured} />
         </div>
       </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-2">
