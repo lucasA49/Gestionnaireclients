@@ -78,11 +78,16 @@ Il n'y a pas d'inscription publique. Deux possibilités :
 - Brevo : si le **blocage des IP** est actif, l'IP d'envoi d'un hébergement mutualisé est partagée et peut changer :
   désactivez ce blocage (Brevo → *Sécurité* → *IP autorisées*) et gardez la clé SMTP strictement confidentielle.
 
-### Sauvegardes sur l'hébergement Node.js
-- La sauvegarde automatique de l'application tourne chaque nuit, mais le dossier de l'application peut être
-  remplacé lors d'un redéploiement : **téléchargez-les** régulièrement (*Paramètres → Sauvegardes → ⬇*).
+### Sauvegardes et protection des données
+- **La base n'est jamais remise à zéro par un déploiement** : elle est indépendante des fichiers de l'application,
+  et les migrations ne font qu'ajouter (une migration qui supprimerait des données est bloquée).
+- **Sauvegarde automatique** à chaque démarrage (donc à chaque déploiement) et chaque nuit à 2 h, conservées 14 jours,
+  dans `~/gestion-clients-backups` (dossier personnel du compte Hostinger, **hors** de l'application : elles
+  survivent aux redéploiements). Les sauvegardes manuelles ne sont jamais supprimées automatiquement.
+- **Copie hors de Hostinger** : téléchargez-en une régulièrement (*Paramètres → Sauvegardes → ⬇*).
 - Hostinger sauvegarde aussi vos bases MySQL (hPanel → *Fichiers* → *Sauvegardes*).
 - Une sauvegarde `.sql.gz` se restaure avec `npm run db:restore` ou via **phpMyAdmin** (*Importer*).
+- ⚠️ Ne supprimez jamais la base dans hPanel et ne lancez pas « Vider » dans phpMyAdmin : c'est la seule action qui efface tout.
 
 ### Mettre à jour
 Poussez sur GitHub puis relancez le déploiement dans hPanel : `AUTO_MIGRATE` applique les nouvelles migrations

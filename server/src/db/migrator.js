@@ -86,6 +86,8 @@ export async function runMigrations({ dir, log = console.log } = {}) {
           'Ne modifiez jamais une migration appliquée : annulez la modification et créez une nouvelle migration.',
       )
     }
+    // Aucune migration n'est appliquée si l'une d'elles efface des données sans autorisation explicite
+    pending.forEach((m) => assertSafeMigration(m))
     for (const m of pending) {
       log(`→ ${m.file}`)
       try {
@@ -103,5 +105,38 @@ export async function runMigrations({ dir, log = console.log } = {}) {
   } finally {
     await conn.query('SELECT RELEASE_LOCK(?)', [LOCK_NAME]).catch(() => {})
     await conn.end()
+  }
+}
+
+// ---------------------------------------------------------------
+//  Garde-fou : une migration ne doit jamais effacer de données par accident.
+//  Instructions bloquées : DROP TABLE / DATABASE / SCHEMA / COLUMN, TRUNCATE, DELETE sans WHERE.
+//  Pour une suppression VOULUE : ajouter la ligne « -- @destructive » dans le fichier ET lancer
+//  la migration avec ALLOW_DESTRUCTIVE_MIGRATION=<numéro> (ex. 004) — une sauvegarde est faite avant.
+// ---------------------------------------------------------------
+const DESTRUCTIVE = [
+  [/\bDROP\s+(TABLE|DATABASE|SCHEMA)\b/i, 'DROP TABLE / DATABASE'],
+  [/\bDROP\s+COLUMN\b/i, 'DROP COLUMN'],
+  [/\bALTER\s+TABLE\s+\S+\s+DROP\s+(?!INDEX|KEY|FOREIGN|CONSTRAINT|CHECK|PRIMARY)\w/i, 'ALTER TABLE … DROP (colonne)'],
+  [/\bTRUNCATE\b/i, 'TRUNCATE'],
+  [/\bDELETE\s+FROM\s+[`\w.]+\s*(;|$)/im, 'DELETE sans WHERE'],
+]
+
+const stripComments = (sql) => sql.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '').replace(/#[^\n]*/g, '')
+
+export function destructiveStatements(sql) {
+  const code = stripComments(sql)
+  return DESTRUCTIVE.filter(([re]) => re.test(code)).map(([, label]) => label)
+}
+
+export function assertSafeMigration(m, env = process.env) {
+  const found = destructiveStatements(m.sql)
+  if (!found.length) return
+  const allowed = /^--\s*@destructive\b/m.test(m.sql) && env.ALLOW_DESTRUCTIVE_MIGRATION === m.version
+  if (!allowed) {
+    throw new Error(
+      `Migration ${m.file} bloquée : elle supprime des données (${found.join(', ')}).\n` +
+        `Si c'est voulu : ajoutez « -- @destructive » dans le fichier et relancez avec ALLOW_DESTRUCTIVE_MIGRATION=${m.version}.`,
+    )
   }
 }

@@ -3,6 +3,7 @@ import { mkdir, readdir, stat, unlink, readFile } from 'node:fs/promises'
 import { createGzip, gunzipSync } from 'node:zlib'
 import { once } from 'node:events'
 import path from 'node:path'
+import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { openConnection } from '../config/db.js'
 
@@ -14,7 +15,11 @@ import { openConnection } from '../config/db.js'
 // ---------------------------------------------------------------
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-export const BACKUP_DIR = path.resolve(ROOT, process.env.BACKUP_DIR ?? 'backups')
+// En production, les sauvegardes vont dans le dossier personnel du compte d'hébergement, HORS du dossier
+// de l'application : chez Hostinger, chaque déploiement installe une nouvelle copie de l'application
+// (hbuilds/versions/<id>) et tout ce qui est rangé à l'intérieur disparaît au déploiement suivant.
+const DEFAULT_DIR = process.env.NODE_ENV === 'production' ? path.join(homedir(), 'gestion-clients-backups') : path.join(ROOT, 'backups')
+export const BACKUP_DIR = process.env.BACKUP_DIR ? path.resolve(ROOT, process.env.BACKUP_DIR) : DEFAULT_DIR
 const RETENTION_DAYS = Number(process.env.BACKUP_RETENTION_DAYS ?? 14)
 export const BACKUP_FILE = /^[a-z0-9_-]+-\d{8}-\d{6}\.sql\.gz$/
 const BATCH = 500 // lignes par instruction INSERT
@@ -107,7 +112,8 @@ export async function pruneBackups() {
   const limit = Date.now() - RETENTION_DAYS * 86400000
   const removed = []
   for (const b of await listBackups()) {
-    if (b.file.includes('-auto-') && new Date(b.created_at).getTime() < limit) {
+    // seules les sauvegardes automatiques (nuit, démarrage) expirent ; les manuelles sont conservées
+    if ((b.file.includes('-auto-') || b.file.includes('-demarrage-')) && new Date(b.created_at).getTime() < limit) {
       await unlink(path.join(BACKUP_DIR, b.file))
       removed.push(b.file)
     }

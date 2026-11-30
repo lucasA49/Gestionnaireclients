@@ -1,8 +1,9 @@
+import path from 'node:path'
 import app from './app.js'
 import { pool, queryOne } from './config/db.js'
 import { checkEnv } from './config/env.js'
 import { migrationStatus, runMigrations } from './db/migrator.js'
-import { scheduleDailyBackup, createBackup } from './services/backupService.js'
+import { scheduleDailyBackup, createBackup, pruneBackups, BACKUP_DIR } from './services/backupService.js'
 import { bootstrapAdmin } from './services/bootstrapService.js'
 
 // ---------------------------------------------------------------
@@ -42,6 +43,21 @@ async function prepareDatabase() {
   }
 }
 
+// Sauvegarde à chaque démarrage (donc à chaque déploiement) dès que la base contient des données.
+// Un échec n'empêche pas le démarrage, mais il est signalé dans les journaux.
+async function startupBackup() {
+  if (process.env.BACKUP_DISABLED === 'true') return
+  try {
+    const { n } = await queryOne('SELECT COUNT(*) AS n FROM users')
+    if (n === 0) return
+    const b = await createBackup('demarrage')
+    await pruneBackups()
+    console.log(`💾 Sauvegarde de démarrage : ${path.join(BACKUP_DIR, b.file)}`)
+  } catch (err) {
+    console.error(`⚠️  Sauvegarde de démarrage impossible : ${err.message}`)
+  }
+}
+
 // 3. Démarrage + 4. sauvegarde quotidienne + 5. arrêt propre
 function startServer() {
   const server = app.listen(PORT, (err) => {
@@ -77,6 +93,7 @@ async function main() {
   checkConfiguration()
   try {
     await prepareDatabase()
+    await startupBackup()
     await bootstrapAdmin() // premier administrateur via INITIAL_ADMIN_EMAIL (sans effet si des comptes existent)
   } catch (err) {
     console.error(`✖ Base de données : ${err.message}`)

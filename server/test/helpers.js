@@ -5,7 +5,7 @@ import { hashPassword } from '../src/utils/crypto.js'
 
 // Garde-fou : les tests vident les tables, ils ne doivent JAMAIS toucher la vraie base
 const dbName = databaseParams().database
-if (!dbName.endsWith('_test')) {
+if (!dbName.endsWith('_test') || process.env.NODE_ENV === 'production') {
   throw new Error(`Refus d'exécuter les tests sur « ${dbName} » : la base de test doit se terminer par _test`)
 }
 
