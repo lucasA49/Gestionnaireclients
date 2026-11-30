@@ -9,9 +9,18 @@ export function notFound(req, res) {
   res.status(404).json({ message: 'Route introuvable' })
 }
 
+// Traduit les erreurs PostgreSQL courantes en messages compréhensibles
+function fromPostgres(err) {
+  if (err.code === '23503' || err.code === '23001') return new HttpError(409, 'Action impossible : cet élément est utilisé ailleurs (ex. devis liés à ce contact)')
+  if (err.code === '23505') return new HttpError(409, 'Cet élément existe déjà')
+  if (err.code?.startsWith('22')) return new HttpError(400, 'Donnée invalide (format de date ou de nombre incorrect)')
+  return err
+}
+
 // eslint-disable-next-line no-unused-vars
 export function errorHandler(err, req, res, next) {
-  const status = err.status ?? 500
+  const error = fromPostgres(err)
+  const status = error.status ?? 500
   if (status === 500) console.error(err)
-  res.status(status).json({ message: status === 500 ? 'Erreur serveur' : err.message })
+  res.status(status).json({ message: status === 500 ? 'Erreur serveur' : error.message })
 }

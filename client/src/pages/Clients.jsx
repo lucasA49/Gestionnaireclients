@@ -1,55 +1,171 @@
-import { Link } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Plus, Search, Users, Building2, Repeat, CalendarClock } from 'lucide-react'
 import PageHeader from '../components/PageHeader.jsx'
-import StatusBadge from '../components/StatusBadge.jsx'
+import Button from '../components/ui/Button.jsx'
+import { Card } from '../components/ui/Card.jsx'
+import { Input } from '../components/ui/Form.jsx'
+import Segmented from '../components/ui/Segmented.jsx'
+import Avatar from '../components/ui/Avatar.jsx'
+import DataTable from '../components/DataTable.jsx'
+import { PageLoader, ErrorState, EmptyState } from '../components/ui/States.jsx'
+import { ClientStatusBadge, ContractEndBadge, FollowUpBadge } from '../features/contacts/badges.jsx'
+import ContactFormModal from '../features/contacts/ContactFormModal.jsx'
 import { useFetch } from '../hooks/useFetch.js'
-import { clientService } from '../services/clientService.js'
+import { contactService } from '../services/index.js'
+import { CONTRACT_TYPES, BILLING, COMPANY_TYPES } from '../lib/constants.js'
+import { money, moneyShort, fullName, daysFromToday } from '../lib/format.js'
+
+const monthly = (c) =>
+  ({ mensuel: 1, trimestriel: 1 / 3, annuel: 1 / 12 })[c.billing_frequency] * (c.contract_amount || 0) || 0
+
+function Stat({ icon: Icon, label, value }) {
+  return (
+    <div className="flex items-center gap-3 px-5 py-4">
+      <div className="flex size-9 items-center justify-center rounded-lg bg-slate-50 ring-1 ring-slate-100">
+        <Icon className="size-4 text-slate-500" />
+      </div>
+      <div>
+        <p className="text-xs text-slate-500">{label}</p>
+        <p className="text-lg font-semibold text-slate-900 tabular-nums">{value}</p>
+      </div>
+    </div>
+  )
+}
 
 export default function Clients() {
-  const { data: clients, loading, error } = useFetch(() => clientService.getAll(), [])
+  const [search, setSearch] = useState('')
+  const [status, setStatus] = useState('')
+  const [showForm, setShowForm] = useState(false)
+  const { data, loading, error, reload } = useFetch(() => contactService.list({ kind: 'client' }), [])
+
+  const clients = useMemo(() => data ?? [], [data])
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase()
+    return clients.filter(
+      (c) =>
+        (!status || c.client_status === status) &&
+        (!q || [c.first_name, c.last_name, c.company, c.email, c.sector].some((v) => v?.toLowerCase().includes(q))),
+    )
+  }, [clients, search, status])
+
+  const active = clients.filter((c) => c.client_status === 'actif')
+  const mrr = active.reduce((s, c) => s + monthly(c), 0)
+  const expiring = active.filter((c) => c.contract_end && daysFromToday(c.contract_end) <= 60).length
+  const count = (s) => clients.filter((c) => c.client_status === s).length
+
+  const columns = [
+    {
+      key: 'name',
+      header: 'Client',
+      render: (c) => (
+        <div className="flex items-center gap-3">
+          <Avatar contact={c} size="sm" />
+          <div className="min-w-0">
+            <p className="flex items-center gap-1.5 truncate font-medium text-slate-900">
+              {c.company || fullName(c)}
+            </p>
+            <p className="truncate text-xs text-slate-500">{c.company ? fullName(c) : c.email}</p>
+          </div>
+        </div>
+      ),
+    },
+    {
+      key: 'type',
+      header: 'Entreprise',
+      hideBelow: 'xl',
+      render: (c) => (
+        <span className="inline-flex items-center gap-1.5 text-slate-600">
+          <Building2 className="size-3.5 text-slate-400" />
+          {COMPANY_TYPES[c.company_type] ?? '—'}
+        </span>
+      ),
+    },
+    {
+      key: 'contract',
+      header: 'Contrat',
+      hideBelow: 'md',
+      render: (c) => <span className="text-slate-700">{CONTRACT_TYPES[c.contract_type] ?? <span className="text-slate-300">—</span>}</span>,
+    },
+    {
+      key: 'amount',
+      header: 'Montant HT',
+      hideBelow: 'sm',
+      headerClassName: 'text-right',
+      className: 'text-right',
+      render: (c) =>
+        c.contract_amount ? (
+          <div>
+            <p className="font-medium text-slate-900 tabular-nums">{money(c.contract_amount)}</p>
+            <p className="text-xs text-slate-500">{BILLING[c.billing_frequency] ?? ''}</p>
+          </div>
+        ) : (
+          <span className="text-slate-300">—</span>
+        ),
+    },
+    { key: 'end', header: 'Fin de contrat', hideBelow: 'lg', render: (c) => <ContractEndBadge value={c.contract_end} autoRenew={c.auto_renew} /> },
+    { key: 'status', header: 'Statut', render: (c) => <ClientStatusBadge status={c.client_status} /> },
+    { key: 'next', header: 'Prochain suivi', hideBelow: 'xl', render: (c) => <FollowUpBadge value={c.next_follow_up_at} compact /> },
+  ]
 
   return (
     <>
-      <PageHeader title="Clients" subtitle="Liste de tous vos clients et prospects">
-        <button className="rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700">
-          + Nouveau client
-        </button>
-      </PageHeader>
+      <PageHeader
+        title="Clients"
+        description="Portefeuille clients, contrats et échéances"
+        actions={
+          <Button variant="primary" icon={Plus} onClick={() => setShowForm(true)}>
+            Nouveau client
+          </Button>
+        }
+      />
 
-      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-        <table className="w-full text-left text-sm">
-          <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-            <tr>
-              <th className="px-4 py-3">Nom</th>
-              <th className="px-4 py-3">Entreprise</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Statut</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {loading && (
-              <tr><td colSpan="4" className="px-4 py-6 text-center text-slate-400">Chargement…</td></tr>
-            )}
-            {error && (
-              <tr><td colSpan="4" className="px-4 py-6 text-center text-rose-600">Impossible de charger les clients ({error.message})</td></tr>
-            )}
-            {clients?.length === 0 && (
-              <tr><td colSpan="4" className="px-4 py-6 text-center text-slate-400">Aucun client pour le moment</td></tr>
-            )}
-            {clients?.map((c) => (
-              <tr key={c.id} className="hover:bg-slate-50">
-                <td className="px-4 py-3 font-medium">
-                  <Link to={`/clients/${c.id}`} className="text-brand-600 hover:underline">
-                    {c.first_name} {c.last_name}
-                  </Link>
-                </td>
-                <td className="px-4 py-3">{c.company ?? '—'}</td>
-                <td className="px-4 py-3">{c.email ?? '—'}</td>
-                <td className="px-4 py-3"><StatusBadge status={c.status} /></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {!loading && !error && (
+        <Card className="mb-6 grid divide-y divide-slate-100 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <Stat icon={Users} label="Clients actifs" value={active.length} />
+          <Stat icon={Repeat} label="Revenu récurrent mensuel" value={moneyShort(mrr)} />
+          <Stat icon={CalendarClock} label="Échéances sous 60 jours" value={expiring} />
+        </Card>
+      )}
+
+      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <Segmented
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: '', label: 'Tous', count: clients.length },
+            { value: 'actif', label: 'Actifs', count: count('actif') },
+            { value: 'en_pause', label: 'En pause', count: count('en_pause') },
+            { value: 'resilie', label: 'Résiliés', count: count('resilie') },
+          ]}
+        />
+        <div className="sm:w-72">
+          <Input icon={Search} placeholder="Rechercher un client…" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
       </div>
+
+      {loading ? (
+        <PageLoader />
+      ) : error ? (
+        <ErrorState error={error} onRetry={reload} />
+      ) : (
+        <Card className="overflow-hidden">
+          <DataTable
+            columns={columns}
+            rows={filtered}
+            rowLink={(c) => `/contacts/${c.id}`}
+            empty={
+              <EmptyState
+                icon={Users}
+                title={clients.length ? 'Aucun résultat' : 'Aucun client pour le moment'}
+                description={clients.length ? 'Modifiez vos filtres.' : 'Créez un client directement, ou convertissez un prospect gagné depuis sa fiche.'}
+                action={!clients.length && <Button variant="primary" icon={Plus} onClick={() => setShowForm(true)}>Ajouter un client</Button>}
+              />
+            }
+          />
+        </Card>
+      )}
+
+      <ContactFormModal open={showForm} onClose={() => setShowForm(false)} kind="client" onSaved={reload} />
     </>
   )
 }

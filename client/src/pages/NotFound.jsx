@@ -1,11 +1,15 @@
-import { Link } from 'react-router-dom'
+import { Compass } from 'lucide-react'
+import Button from '../components/ui/Button.jsx'
+import { EmptyState } from '../components/ui/States.jsx'
 
 export default function NotFound() {
   return (
-    <div className="py-20 text-center">
-      <p className="text-5xl font-bold text-slate-300">404</p>
-      <p className="mt-4 text-slate-500">Cette page n'existe pas.</p>
-      <Link to="/" className="mt-6 inline-block text-brand-600 hover:underline">Retour à l'accueil</Link>
-    </div>
+    <EmptyState
+      className="py-24"
+      icon={Compass}
+      title="Page introuvable"
+      description="Cette page n'existe pas ou a été déplacée."
+      action={<Button variant="primary" to="/">Retour au tableau de bord</Button>}
+    />
   )
 }
