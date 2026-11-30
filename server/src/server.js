@@ -3,6 +3,7 @@ import { pool, queryOne } from './config/db.js'
 import { checkEnv } from './config/env.js'
 import { migrationStatus, runMigrations } from './db/migrator.js'
 import { scheduleDailyBackup, createBackup } from './services/backupService.js'
+import { bootstrapAdmin } from './services/bootstrapService.js'
 
 // ---------------------------------------------------------------
 //  Point d'entrée du serveur.
@@ -76,6 +77,7 @@ async function main() {
   checkConfiguration()
   try {
     await prepareDatabase()
+    await bootstrapAdmin() // premier administrateur via INITIAL_ADMIN_EMAIL (sans effet si des comptes existent)
   } catch (err) {
     console.error(`✖ Base de données : ${err.message}`)
     process.exit(1)
