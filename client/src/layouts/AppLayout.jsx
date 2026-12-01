@@ -1,7 +1,7 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import {
-  LayoutDashboard, Target, Users, BellRing, FileText, Settings, Menu, X, Sparkles, UserCog, LogOut, UserRound, ChevronsUpDown,
+  LayoutDashboard, Target, Users, BellRing, FileText, Settings, Menu, X, UserCog, LogOut, UserRound, ChevronsUpDown,
   Shield, Search, BarChart3, Package, MessageSquareText, History, Sun, Moon, Monitor, Download,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -12,6 +12,7 @@ import { useTheme } from '../lib/theme.js'
 import { useInstall } from '../lib/pwa.js'
 import { cn } from '../lib/cn.js'
 import { PageLoader } from '../components/ui/States.jsx'
+import Logo from '../components/ui/Logo.jsx'
 import { dashboardService } from '../services/index.js'
 
 const sections = [
@@ -164,9 +165,7 @@ function Sidebar({ counts, onNavigate, onSearch, onInstall }) {
   return (
     <div className="theme-fixed flex h-full flex-col bg-slate-950 text-slate-300">
       <div className="flex items-center gap-2.5 px-5 pt-5 pb-4">
-        <div className="flex size-8 items-center justify-center rounded-lg bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-900/50">
-          <Sparkles className="size-4 text-white" />
-        </div>
+        <Logo className="size-8 rounded-[22%] shadow-lg shadow-indigo-900/50" />
         <div className="leading-tight">
           <p className="text-sm font-semibold text-white">Gestionnaire</p>
           <p className="text-xs text-slate-500">Clients & prospects</p>
@@ -337,9 +336,7 @@ export default function AppLayout() {
           <Menu className="size-5" />
         </button>
         <span className="flex flex-1 items-center gap-2 py-3 text-sm font-semibold text-slate-900">
-          <span className="flex size-6 items-center justify-center rounded-md bg-gradient-to-br from-indigo-500 to-violet-600">
-            <Sparkles className="size-3.5 text-white" />
-          </span>
+          <Logo className="size-6" />
           Gestionnaire Clients
         </span>
         <button onClick={openSearch} className="-mr-1 flex size-11 items-center justify-center rounded-lg text-slate-600 active:bg-slate-100" aria-label="Rechercher">

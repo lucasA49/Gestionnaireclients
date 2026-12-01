@@ -44,15 +44,15 @@ export const settingsController = {
     res.json({ message: `Email de test envoyé à ${req.user.email}` })
   },
 
-  // Envoie tout de suite à l'administrateur connecté un aperçu du récapitulatif quotidien
+  // Envoie tout de suite à l'utilisateur connecté un aperçu du récapitulatif, sur les canaux qu'il a choisis
   async testDigest(req, res) {
-    if (!isMailConfigured()) throw new HttpError(400, 'Envoi non configuré : renseignez les variables SMTP_* puis redémarrez l’API')
-    let counts
+    let result
     try {
-      counts = await sendDigestPreview(req.user)
+      result = await sendDigestPreview(req.user.id)
     } catch (err) {
-      throw new HttpError(502, err.message)
+      throw new HttpError(err.status ?? 502, err.message)
     }
-    res.json({ message: `Aperçu envoyé à ${req.user.email}`, ...counts })
+    const via = result.channels.join(' et ').replace('email', 'par email').replace('notification', 'en notification')
+    res.json({ message: `Aperçu envoyé ${via}`, ...result })
   },
 }

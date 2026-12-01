@@ -1,4 +1,5 @@
-import { Sparkles, ShieldCheck, Target, FileText, BellRing } from 'lucide-react'
+import { ShieldCheck, Target, FileText, BellRing } from 'lucide-react'
+import Logo from '../../components/ui/Logo.jsx'
 
 const FEATURES = [
   { icon: Target, text: 'Pipeline de prospection et suivi des relances' },
@@ -19,9 +20,7 @@ export default function AuthLayout({ title, description, children, footer }) {
         />
 
         <div className="relative flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 shadow-lg shadow-indigo-900/50">
-            <Sparkles className="size-5 text-white" />
-          </div>
+          <Logo className="size-10 rounded-[22%] shadow-lg shadow-indigo-900/50" />
           <div>
             <p className="font-semibold text-white">Gestionnaire</p>
             <p className="text-xs text-slate-400">Clients & prospects</p>
@@ -53,9 +52,7 @@ export default function AuthLayout({ title, description, children, footer }) {
       <main className="flex flex-1 items-center justify-center px-6 py-12">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex items-center gap-2.5 lg:hidden">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600">
-              <Sparkles className="size-4 text-white" />
-            </div>
+            <Logo className="size-9" />
             <p className="font-semibold text-slate-900">Gestionnaire Clients</p>
           </div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{title}</h1>

@@ -2,7 +2,7 @@ import { query, queryOne } from '../config/db.js'
 import { newId } from '../utils/sql.js'
 
 // Colonnes renvoyées au client : jamais le hash du mot de passe
-const PUBLIC = `id, email, name, role, is_active, digest_enabled, last_login_at, created_at, updated_at,
+const PUBLIC = `id, email, name, role, is_active, digest_enabled, digest_push, last_login_at, created_at, updated_at,
   (password_hash IS NOT NULL) AS has_password`
 
 // MySQL renvoie une expression booléenne calculée sous forme 0 / 1 : on la convertit
@@ -35,16 +35,17 @@ export const UserModel = {
     return this.findById(id)
   },
 
-  async update(id, { name, role, is_active, digest_enabled }) {
+  async update(id, { name, role, is_active, digest_enabled, digest_push }) {
     const result = await query(
       `UPDATE users SET
          name = COALESCE(?, name),
          role = COALESCE(?, role),
          is_active = COALESCE(?, is_active),
          digest_enabled = COALESCE(?, digest_enabled),
+         digest_push = COALESCE(?, digest_push),
          updated_at = NOW(3)
        WHERE id = ?`,
-      [name ?? null, role ?? null, is_active ?? null, digest_enabled ?? null, id],
+      [name ?? null, role ?? null, is_active ?? null, digest_enabled ?? null, digest_push ?? null, id],
     )
     return result.affectedRows ? this.findById(id) : null
   },
@@ -92,7 +93,7 @@ export const UserModel = {
 
   /** Destinataires du récapitulatif quotidien */
   async digestRecipients() {
-    return query('SELECT id, email, name, role FROM users WHERE is_active = 1 AND digest_enabled = 1 AND password_hash IS NOT NULL ORDER BY name, id')
+    return query('SELECT id, email, name, role, digest_enabled, digest_push FROM users WHERE is_active = 1 AND (digest_enabled = 1 OR digest_push = 1) AND password_hash IS NOT NULL ORDER BY name, id')
   },
 
   async remove(id) {

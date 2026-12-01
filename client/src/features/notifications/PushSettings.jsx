@@ -7,7 +7,7 @@ import { pushService } from '../../services/index.js'
 import { pushBlocker, currentSubscription, enablePush, disablePush } from '../../lib/push.js'
 
 /** Notifications push sur cet appareil : rappel à l'heure de chaque relance */
-export default function PushSettings() {
+export default function PushSettings({ onChanged, version }) {
   const [enabled, setEnabled] = useState(false)
   const [busy, setBusy] = useState(false)
   const [devices, setDevices] = useState(0)
@@ -16,7 +16,7 @@ export default function PushSettings() {
   useEffect(() => {
     currentSubscription().then((s) => setEnabled(Boolean(s))).catch(() => {})
     pushService.status().then((s) => setDevices(s.devices)).catch(() => {})
-  }, [])
+  }, [version])
 
   async function toggle(value) {
     setBusy(true)
@@ -30,6 +30,7 @@ export default function PushSettings() {
       }
       setEnabled(value)
       setDevices((await pushService.status()).devices)
+      onChanged?.()
     } catch (err) {
       toast.error(err.message)
     } finally {
@@ -53,7 +54,7 @@ export default function PushSettings() {
           checked={enabled}
           onChange={toggle}
           label="Notifications sur cet appareil"
-          description="Une notification à l'heure de chaque relance planifiée (vos contacts, et ceux non attribués pour les administrateurs)."
+          description="Rappel à l'heure de chaque relance planifiée, et récapitulatif du matin si vous le choisissez ci-dessous."
         />
       </div>
       {blocker && !enabled && <p className="flex gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 ring-1 ring-amber-200"><BellRing className="mt-px size-3.5 shrink-0" /> {blocker}</p>}

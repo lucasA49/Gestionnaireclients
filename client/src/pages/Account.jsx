@@ -3,11 +3,12 @@ import { toast } from 'sonner'
 import { UserRound, KeyRound, ShieldCheck, Save, Palette, BellRing, Smartphone, Download, CalendarDays } from 'lucide-react'
 import PushSettings from '../features/notifications/PushSettings.jsx'
 import CalendarSettings from '../features/notifications/CalendarSettings.jsx'
+import DigestSettings from '../features/notifications/DigestSettings.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
 import { Card, CardHeader } from '../components/ui/Card.jsx'
 import Badge from '../components/ui/Badge.jsx'
-import { Field, Input, Toggle } from '../components/ui/Form.jsx'
+import { Field, Input } from '../components/ui/Form.jsx'
 import { ThemeSwitch } from '../layouts/AppLayout.jsx'
 import InstallModal from '../features/pwa/InstallModal.jsx'
 import { useInstall } from '../lib/pwa.js'
@@ -24,15 +25,7 @@ export default function Account() {
   const [savingPwd, setSavingPwd] = useState(false)
   const [installOpen, setInstallOpen] = useState(false)
   const install = useInstall()
-
-  async function toggleDigest(value) {
-    try {
-      setUser(await authService.updateMe({ digest_enabled: value }))
-      toast.success(value ? 'Récapitulatif quotidien activé' : 'Vous ne recevrez plus le récapitulatif')
-    } catch (err) {
-      toast.error(err.message)
-    }
-  }
+  const [pushVersion, setPushVersion] = useState(0) // incrémenté quand les notifications de l'appareil changent
 
   async function saveName(e) {
     e.preventDefault()
@@ -109,14 +102,9 @@ export default function Account() {
         <Card>
           <CardHeader icon={BellRing} title="Notifications" />
           <div className="space-y-5 p-5">
-            <PushSettings />
+            <PushSettings onChanged={() => setPushVersion((v) => v + 1)} version={pushVersion} />
             <div className="border-t border-slate-100" />
-            <Toggle
-              checked={user.digest_enabled !== false}
-              onChange={toggleDigest}
-              label="Récapitulatif quotidien par email"
-              description="Chaque matin : vos relances du jour et en retard, les contrats à renouveler et les devis sans réponse."
-            />
+            <DigestSettings pushVersion={pushVersion} onPushEnabled={() => setPushVersion((v) => v + 1)} />
           </div>
         </Card>
 

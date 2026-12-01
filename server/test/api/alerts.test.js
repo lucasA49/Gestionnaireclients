@@ -1,7 +1,8 @@
 import { test, before, after, beforeEach } from 'node:test'
 import assert from 'node:assert/strict'
 import { resetDatabase, startServer, client, pool, USER, ADMIN } from '../helpers.js'
-import { collectDigest, digestFor, buildDigestEmail, runDailyDigest } from '../../src/services/alertService.js'
+import { collectDigest, digestFor, buildDigestEmail, buildDigestPush, runDailyDigest } from '../../src/services/alertService.js'
+import { setPushSender } from '../../src/services/pushService.js'
 import { today, addDays } from '../../src/utils/dates.js'
 
 let srv
@@ -57,7 +58,7 @@ test('récapitulatif : contenu filtré par responsable', async () => {
 
 test('récapitulatif : un seul envoi par jour, réessai si le SMTP est en panne', async () => {
   await scenario()
-  assert.deepEqual(await runDailyDigest({ log: quiet }), { skipped: 'smtp' })
+  assert.deepEqual(await runDailyDigest({ log: quiet }), { skipped: 'aucun_destinataire' }, 'ni email configuré, ni appareil abonné')
 
   Object.assign(process.env, { SMTP_HOST: '127.0.0.1', SMTP_PORT: '1', SMTP_USER: 'u', SMTP_PASS: 'p', SMTP_FROM: 'Test <t@test.local>' })
   const r = await runDailyDigest({ log: quiet })
@@ -90,4 +91,41 @@ test('alertes déjà signalées : contrats et devis exclus le lendemain', async 
 
 test('aperçu du récapitulatif : SMTP requis', async () => {
   assert.equal((await c.post('/me/digest-preview')).status, 400)
+})
+
+const FCM = { endpoint: 'https://fcm.googleapis.com/fcm/send/recap', keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } }
+
+test('récapitulatif en notification : sans email, au choix de chaque utilisateur', async () => {
+  const pushed = []
+  setPushSender(async (sub, payload) => pushed.push(JSON.parse(payload)))
+  await scenario()
+  await c.post('/me/push', { subscription: FCM })
+
+  // choix « Notification » seulement (aucun SMTP configuré)
+  const me = (await c.put('/auth/me', { digest_enabled: false, digest_push: true })).data
+  assert.equal(me.digest_push, true)
+  assert.equal(me.digest_enabled, false)
+
+  const preview = await c.post('/me/digest-preview')
+  assert.equal(preview.status, 200)
+  assert.deepEqual(preview.data.channels, ['notification'])
+  assert.match(pushed.at(-1).title, /^\[Aperçu\] ☀️ 1 relance/)
+
+  const r = await runDailyDigest({ log: quiet })
+  assert.equal(r.sent, 1)
+  assert.match(pushed.at(-1).body, /1 en retard · 1 contrat à renouveler · 1 devis sans réponse/)
+  assert.equal(pushed.at(-1).url, '/relances')
+  assert.deepEqual(await runDailyDigest({ log: quiet }), { skipped: 'deja_envoye_ou_desactive' }, 'une fois par jour')
+
+  // « Aucun » : plus rien
+  await c.put('/auth/me', { digest_push: false })
+  const none = await c.post('/me/digest-preview')
+  assert.equal(none.status, 400)
+  assert.match(none.data.message, /Aucun canal/)
+})
+
+test('notification du récapitulatif : texte', () => {
+  const empty = { overdue: [], today: [], contracts: [], quotes: [] }
+  assert.deepEqual(buildDigestPush(empty).body, "Rien à signaler aujourd'hui")
+  assert.match(buildDigestPush({ ...empty, today: [{}, {}] }).title, /2 relances à faire/)
 })

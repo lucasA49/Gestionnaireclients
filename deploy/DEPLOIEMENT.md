@@ -98,10 +98,10 @@ Il n'y a pas d'inscription publique. Deux possibilités :
   est vérifié, il est rangé sous un nom aléatoire et n'est servi qu'aux utilisateurs connectés.
 
 ### Alertes automatiques
-Chaque matin (8 h par défaut, *Paramètres → Alertes automatiques*), chaque utilisateur reçoit par email ses relances
-du jour et en retard, les contrats qui arrivent à échéance et les devis restés sans réponse. Nécessite l'envoi d'emails
-(Brevo). Chacun peut se désabonner dans *Mon compte → Notifications*. *Recevoir un aperçu* envoie le récapitulatif
-immédiatement pour vérifier.
+Chaque matin (8 h par défaut, *Paramètres → Alertes automatiques*), chaque utilisateur reçoit ses relances du jour et
+en retard, les contrats qui arrivent à échéance et les devis restés sans réponse. Chacun choisit dans
+*Mon compte → Notifications* comment le recevoir : **notification sur le téléphone**, **email** (nécessite Brevo),
+**les deux** ou **aucun**. *Recevoir un aperçu maintenant* l'envoie immédiatement pour vérifier.
 
 ### Notifications push et agenda
 - **Notifications** (*Mon compte → Notifications sur cet appareil*) : une notification à l'heure de chaque relance.

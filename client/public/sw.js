@@ -5,13 +5,13 @@
 //   - seuls les fichiers de l'interface (HTML, JS, CSS, polices, icônes) sont gardés en cache.
 //  Pages : réseau d'abord (toujours la dernière version), cache seulement hors connexion.
 // ---------------------------------------------------------------
-const VERSION = 'v2'
+const VERSION = 'v3'
 const SHELL = `shell-${VERSION}`
 const ASSETS = `assets-${VERSION}`
 const OFFLINE_URL = '/offline.html'
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', OFFLINE_URL, '/manifest.webmanifest'])).then(() => self.skipWaiting()))
+  event.waitUntil(caches.open(SHELL).then((c) => c.addAll(['/', OFFLINE_URL, '/manifest.webmanifest', '/icons/icon-192.png?v=2'])).then(() => self.skipWaiting()))
 })
 
 self.addEventListener('activate', (event) => {

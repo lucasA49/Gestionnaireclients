@@ -57,6 +57,7 @@ export const authController = {
       changes.name = name
     }
     if (req.body.digest_enabled !== undefined) changes.digest_enabled = Boolean(req.body.digest_enabled)
+    if (req.body.digest_push !== undefined) changes.digest_push = Boolean(req.body.digest_push)
     if (!Object.keys(changes).length) throw new HttpError(400, 'Aucune modification')
     res.json(await UserModel.update(req.user.id, changes))
   },
