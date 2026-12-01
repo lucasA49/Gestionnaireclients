@@ -11,7 +11,8 @@ import { dateTime, relativeDay } from '../../lib/format.js'
 
 const size = (b) => (b > 1024 * 1024 ? `${(b / 1024 / 1024).toFixed(1)} Mo` : `${Math.max(1, Math.round(b / 1024))} Ko`)
 const kind = (file) =>
-  file.includes('-auto-') ? { label: 'Automatique', tone: 'slate' }
+  file.startsWith('documents-') ? { label: 'Documents', tone: 'emerald' }
+  : file.includes('-auto-') ? { label: 'Automatique', tone: 'slate' }
   : file.includes('-avant-') ? { label: 'Avant mise à jour', tone: 'amber' }
   : { label: 'Manuelle', tone: 'indigo' }
 
@@ -23,7 +24,7 @@ export default function BackupsCard() {
     setCreating(true)
     try {
       const b = await backupService.create()
-      toast.success(`Sauvegarde créée (${size(b.size)})`)
+      toast.success(`Sauvegarde créée (${size(b.size)})`, b.documents ? { description: `+ ${b.documents.count} document(s) archivé(s) (${size(b.documents.size)})` } : undefined)
       reload()
     } catch (err) {
       toast.error(err.message)
@@ -40,7 +41,7 @@ export default function BackupsCard() {
       <CardHeader
         icon={DatabaseBackup}
         title="Sauvegardes"
-        description="Copie complète de la base, automatiquement chaque nuit (conservée 14 jours)"
+        description="Base de données chaque nuit (14 jours) et documents clients dès qu'ils changent"
         action={<Button size="sm" variant="primary" icon={Plus} loading={creating} onClick={create}>Sauvegarder maintenant</Button>}
       />
       {loading ? (

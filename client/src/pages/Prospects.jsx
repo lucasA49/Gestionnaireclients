@@ -13,7 +13,8 @@ import { StageBadge, TemperatureBadge, FollowUpBadge, ChannelIcon } from '../fea
 import ProspectKanban from '../features/contacts/ProspectKanban.jsx'
 import ContactFormModal from '../features/contacts/ContactFormModal.jsx'
 import ImportModal from '../features/contacts/ImportModal.jsx'
-import { OwnerFilter, ImportExportMenu } from '../features/contacts/ListTools.jsx'
+import { OwnerFilter, ImportExportMenu, TagFilter } from '../features/contacts/ListTools.jsx'
+import { TagList } from '../features/tags/TagBadge.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { contactService } from '../services/index.js'
 import { STAGES, COMPANY_TYPES, TEMPERATURES, toOptions } from '../lib/constants.js'
@@ -26,9 +27,10 @@ export default function Prospects() {
   const [stage, setStage] = useState('')
   const [temperature, setTemperature] = useState('')
   const [owner, setOwner] = useState('')
+  const [tag, setTag] = useState('')
   const [showForm, setShowForm] = useState(params.get('new') === '1')
   const [showImport, setShowImport] = useState(false)
-  const { data, loading, error, reload, setData } = useFetch(() => contactService.list({ kind: 'prospect', owner }), [owner])
+  const { data, loading, error, reload, setData } = useFetch(() => contactService.list({ kind: 'prospect', owner, tag }), [owner, tag])
 
   useEffect(() => {
     if (params.get('new') === '1') {
@@ -60,6 +62,7 @@ export default function Prospects() {
           <div className="min-w-0">
             <p className="truncate font-medium text-slate-900">{fullName(p)}</p>
             <p className="truncate text-xs text-slate-500">{p.job_title || p.email || '—'}</p>
+            <TagList tags={p.tags} max={2} className="mt-1 flex flex-wrap gap-1" />
           </div>
         </div>
       ),
@@ -144,7 +147,8 @@ export default function Prospects() {
         <div className="min-w-0 sm:w-48">
           <Select value={temperature} onChange={(e) => setTemperature(e.target.value)} options={toOptions(TEMPERATURES)} placeholder="Températures" />
         </div>
-        <OwnerFilter value={owner} onChange={setOwner} className={view === 'table' ? 'col-span-2 min-w-0 sm:w-48' : 'min-w-0 sm:w-48'} />
+        <OwnerFilter value={owner} onChange={setOwner} className="min-w-0 sm:w-44" />
+        <TagFilter value={tag} onChange={setTag} onTagsChanged={reload} className={view === 'table' ? 'min-w-0 sm:w-52' : 'col-span-2 min-w-0 sm:w-52'} />
       </div>
 
       {loading ? (
@@ -172,6 +176,7 @@ export default function Prospects() {
                     <StageBadge stage={p.pipeline_stage} />
                     <TemperatureBadge value={p.temperature} />
                     {p.next_follow_up_at && <FollowUpBadge value={p.next_follow_up_at} />}
+                    <TagList tags={p.tags} max={2} />
                   </div>
                 </div>
               </div>

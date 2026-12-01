@@ -1,4 +1,7 @@
-import { FileUp, FileDown, ArrowUpDown } from 'lucide-react'
+import { useState } from 'react'
+import { FileUp, FileDown, ArrowUpDown, Settings2 } from 'lucide-react'
+import { useTags } from '../tags/useTags.js'
+import ManageTagsModal from '../tags/ManageTagsModal.jsx'
 import Button from '../../components/ui/Button.jsx'
 import Menu from '../../components/ui/Menu.jsx'
 import { Select } from '../../components/ui/Form.jsx'
@@ -24,6 +27,30 @@ export function OwnerFilter({ value, onChange, className }) {
           { value: 'none', label: 'Non attribués' },
           ...team.filter((u) => u.id !== user.id).map((u) => ({ value: u.id, label: u.name })),
         ]}
+      />
+    </div>
+  )
+}
+
+/** Filtre par étiquette + accès à la gestion des étiquettes */
+export function TagFilter({ value, onChange, onTagsChanged, className }) {
+  const { tags } = useTags()
+  const [manage, setManage] = useState(false)
+  return (
+    <div className={className}>
+      <div className="flex gap-1">
+        <div className="min-w-0 flex-1">
+          <Select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Étiquette" placeholder="Étiquettes" options={tags.map((t) => ({ value: t.id, label: `${t.name} (${t.contact_count})` }))} />
+        </div>
+        <Button size="icon" variant="ghost" icon={Settings2} onClick={() => setManage(true)} aria-label="Gérer les étiquettes" title="Gérer les étiquettes" className="sm:h-9 sm:w-9" />
+      </div>
+      <ManageTagsModal
+        open={manage}
+        onClose={() => setManage(false)}
+        onChanged={() => {
+          if (value && !tags.some((t) => t.id === value)) onChange('')
+          onTagsChanged?.()
+        }}
       />
     </div>
   )

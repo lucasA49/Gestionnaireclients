@@ -12,7 +12,8 @@ import { PageLoader, ErrorState, EmptyState } from '../components/ui/States.jsx'
 import { ClientStatusBadge, ContractEndBadge, FollowUpBadge } from '../features/contacts/badges.jsx'
 import ContactFormModal from '../features/contacts/ContactFormModal.jsx'
 import ImportModal from '../features/contacts/ImportModal.jsx'
-import { OwnerFilter, ImportExportMenu } from '../features/contacts/ListTools.jsx'
+import { OwnerFilter, ImportExportMenu, TagFilter } from '../features/contacts/ListTools.jsx'
+import { TagList } from '../features/tags/TagBadge.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { contactService } from '../services/index.js'
 import { CONTRACT_TYPES, BILLING, COMPANY_TYPES } from '../lib/constants.js'
@@ -40,9 +41,10 @@ export default function Clients() {
   const [status, setStatus] = useState('')
   const [params, setParams] = useSearchParams()
   const [owner, setOwner] = useState('')
+  const [tag, setTag] = useState('')
   const [showForm, setShowForm] = useState(params.get('new') === '1')
   const [showImport, setShowImport] = useState(false)
-  const { data, loading, error, reload } = useFetch(() => contactService.list({ kind: 'client', owner }), [owner])
+  const { data, loading, error, reload } = useFetch(() => contactService.list({ kind: 'client', owner, tag }), [owner, tag])
 
   useEffect(() => {
     if (params.get('new') === '1') {
@@ -78,6 +80,7 @@ export default function Clients() {
               {c.company || fullName(c)}
             </p>
             <p className="truncate text-xs text-slate-500">{c.company ? fullName(c) : c.email}</p>
+            <TagList tags={c.tags} max={2} className="mt-1 flex flex-wrap gap-1" />
           </div>
         </div>
       ),
@@ -143,7 +146,7 @@ export default function Clients() {
         </Card>
       )}
 
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="mb-4 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
         <Segmented
           value={status}
           onChange={setStatus}
@@ -154,9 +157,10 @@ export default function Clients() {
             { value: 'resilie', label: 'Résiliés', count: count('resilie') },
           ]}
         />
-        <div className="flex gap-2">
-          <OwnerFilter value={owner} onChange={setOwner} className="w-40 shrink-0 sm:w-48" />
-          <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">
+        <div className="grid grid-cols-2 gap-2 sm:flex">
+          <OwnerFilter value={owner} onChange={setOwner} className="min-w-0 sm:w-44" />
+          <TagFilter value={tag} onChange={setTag} onTagsChanged={reload} className="min-w-0 sm:w-52" />
+          <div className="col-span-2 min-w-0 sm:w-60">
             <Input icon={Search} placeholder="Rechercher un client…" value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
@@ -191,6 +195,7 @@ export default function Clients() {
                   <div className="mt-2 flex flex-wrap items-center gap-1.5">
                     <ClientStatusBadge status={c.client_status} />
                     {c.contract_end && <ContractEndBadge value={c.contract_end} autoRenew={c.auto_renew} />}
+                    <TagList tags={c.tags} max={2} />
                   </div>
                 </div>
               </div>

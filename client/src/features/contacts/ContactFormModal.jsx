@@ -9,9 +9,11 @@ import { toLocalInput, fromLocalInput } from '../../lib/format.js'
 import { temperatureOptions } from './badges.jsx'
 import { useTeam } from './useTeam.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import TagPicker from '../tags/TagPicker.jsx'
 
 const EMPTY = {
   owner_id: '',
+  tag_ids: [],
   first_name: '', last_name: '', job_title: '', email: '', phone: '',
   company: '', company_type: '', sector: '', website: '', siret: '', address: '', postal_code: '', city: '',
   source: '', pipeline_stage: 'nouveau', temperature: 'tiede', estimated_value: '',
@@ -49,6 +51,7 @@ export default function ContactFormModal({ open, onClose, contact, kind = 'prosp
       const values = { ...EMPTY }
       for (const k of Object.keys(EMPTY)) if (contact[k] !== null && contact[k] !== undefined) values[k] = contact[k]
       values.next_follow_up_at = toLocalInput(contact.next_follow_up_at)
+      values.tag_ids = (contact.tags ?? []).map((t) => t.id)
       setForm(values)
     } else {
       setForm({ ...EMPTY, owner_id: user.id }) // par défaut : la personne qui crée la fiche
@@ -115,6 +118,10 @@ export default function ContactFormModal({ open, onClose, contact, kind = 'prosp
           <Field label="Responsable" hint="Qui suit ce contact dans l'équipe">
             <Select value={form.owner_id ?? ''} onChange={set('owner_id')} options={team.map((u) => ({ value: u.id, label: u.name }))} placeholder="Non attribué" />
           </Field>
+          <div className="sm:col-span-2">
+            <span className="mb-1.5 block text-[13px] font-medium text-slate-700">Étiquettes</span>
+            <TagPicker value={form.tag_ids} onChange={(ids) => setForm((f) => ({ ...f, tag_ids: ids }))} />
+          </div>
         </Section>
 
         <Section title="Entreprise">

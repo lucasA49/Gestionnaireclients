@@ -11,5 +11,6 @@ export const ENUMS = {
   channel: ['appel', 'email', 'linkedin', 'sms', 'rendez_vous', 'visio', 'autre'],
   outcome: ['sans_reponse', 'a_rappeler', 'interesse', 'rdv_pris', 'pas_interesse', 'autre'],
   quote_status: ['brouillon', 'envoye', 'accepte', 'refuse', 'expire'],
+  tag_color: ['slate', 'sky', 'violet', 'amber', 'indigo', 'rose', 'emerald'],
   document_category: ['contrat', 'cahier_des_charges', 'devis_signe', 'facture', 'administratif', 'visuel', 'autre'],
 }

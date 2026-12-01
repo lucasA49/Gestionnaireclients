@@ -23,6 +23,8 @@ import ComposeModal from '../features/templates/ComposeModal.jsx'
 import DocumentsPanel from '../features/documents/DocumentsPanel.jsx'
 import ActivityFeed from '../features/activity/ActivityFeed.jsx'
 import OwnerSelect from '../features/contacts/OwnerSelect.jsx'
+import TagPicker from '../features/tags/TagPicker.jsx'
+import { TagList } from '../features/tags/TagBadge.jsx'
 import { Spinner } from '../components/ui/States.jsx'
 import { useFetch } from '../hooks/useFetch.js'
 import { contactService } from '../services/index.js'
@@ -137,6 +139,15 @@ export default function ContactDetail() {
     reload()
   }
 
+  async function saveTags(tag_ids) {
+    try {
+      await contactService.update(c.id, { tag_ids })
+      reload()
+    } catch (err) {
+      toast.error(err.message)
+    }
+  }
+
   async function clearFollowUp() {
     await contactService.update(c.id, { next_follow_up_at: null, next_follow_up_note: null })
     toast.success('Relance retirée')
@@ -172,6 +183,7 @@ export default function ContactDetail() {
               <p className="mt-0.5 text-sm text-slate-500">
                 {[c.job_title, c.company].filter(Boolean).join(' · ') || 'Aucune entreprise renseignée'}
               </p>
+              <TagList tags={c.tags} max={6} className="mt-2 flex flex-wrap gap-1" />
               <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm">
                 {c.email && <a href={`mailto:${c.email}`} className="inline-flex items-center gap-1.5 text-slate-600 hover:text-indigo-600"><Mail className="size-3.5" />{c.email}</a>}
                 {c.phone && <a href={`tel:${c.phone}`} className="inline-flex items-center gap-1.5 text-slate-600 hover:text-indigo-600"><Phone className="size-3.5" />{c.phone}</a>}
@@ -255,9 +267,10 @@ export default function ContactDetail() {
 
         <div className="min-w-0 space-y-6">
           <Card>
-            <CardHeader icon={UserRound} title="Responsable" description="Qui suit ce contact" />
-            <div className="p-4 sm:px-5">
+            <CardHeader icon={UserRound} title="Suivi" description="Responsable et étiquettes" />
+            <div className="space-y-3 p-4 sm:px-5">
               <OwnerSelect contact={c} onChanged={reload} />
+              <TagPicker value={c.tags.map((t) => t.id)} onChange={(ids) => saveTags(ids)} />
             </div>
           </Card>
           {isProspect ? (

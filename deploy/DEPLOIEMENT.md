@@ -90,7 +90,10 @@ Il n'y a pas d'inscription publique. Deux possibilités :
 - ⚠️ Ne supprimez jamais la base dans hPanel et ne lancez pas « Vider » dans phpMyAdmin : c'est la seule action qui efface tout.
 - **Documents clients** (onglet *Documents* des fiches) : stockés sur le disque dans `~/gestion-clients-fichiers`,
   hors de l'application (ils survivent aux redéploiements). Ils ne sont **pas** dans les sauvegardes `.sql.gz` de la base :
-  ils sont couverts par les sauvegardes de fichiers Hostinger (hPanel → *Fichiers* → *Sauvegardes*). Formats acceptés :
+  ils sont archivés à part (`documents-….tar.gz`, dans le même dossier que les sauvegardes) chaque nuit **s'ils ont changé**
+  (les 3 dernières archives automatiques sont gardées) et à chaque « Sauvegarder maintenant ». Archive téléchargeable depuis
+  *Paramètres → Sauvegardes* ; restauration : `npm run files:restore -- <archive>` (ne remplace jamais un fichier existant).
+  Formats acceptés :
   PDF, images, Word, Excel, ODT/ODS, ZIP, TXT/CSV — 10 Mo maximum (`MAX_UPLOAD_MB`). Le contenu réel de chaque fichier
   est vérifié, il est rangé sous un nom aléatoire et n'est servi qu'aux utilisateurs connectés.
 
@@ -99,6 +102,14 @@ Chaque matin (8 h par défaut, *Paramètres → Alertes automatiques*), chaque u
 du jour et en retard, les contrats qui arrivent à échéance et les devis restés sans réponse. Nécessite l'envoi d'emails
 (Brevo). Chacun peut se désabonner dans *Mon compte → Notifications*. *Recevoir un aperçu* envoie le récapitulatif
 immédiatement pour vérifier.
+
+### Notifications push et agenda
+- **Notifications** (*Mon compte → Notifications sur cet appareil*) : une notification à l'heure de chaque relance.
+  Sur iPhone, il faut d'abord installer l'application sur l'écran d'accueil (iOS 16.4 ou plus récent).
+  Aucune configuration : les clés de chiffrement (VAPID) sont créées automatiquement au premier usage.
+- **Agenda** (*Mon compte → Agenda*) : un lien personnel à ajouter dans Google Agenda, Apple Calendrier ou Outlook.
+  Il contient vos relances et les fins de contrat. Le lien est secret (montré une seule fois) et peut être régénéré ou
+  désactivé à tout moment. Google Agenda l'actualise toutes les quelques heures.
 
 ### Application installable (PWA)
 Une fois le site en ligne en **https**, l'application s'installe sur téléphone et ordinateur :

@@ -46,6 +46,15 @@ describe('import de contacts', () => {
   })
 })
 
+describe('étiquettes en CSV', () => {
+  it('exportées séparées par des virgules, reconnues à l’import', () => {
+    const [header, line] = exportRows([{ first_name: 'A', last_name: 'B', tags: [{ name: 'VIP' }, { name: 'Salon 2026' }] }], 'client')
+    expect(line[header.indexOf('Étiquettes')]).toBe('VIP, Salon 2026')
+    expect(guessMapping(['Tags'], 'client')).toEqual(['tags'])
+    expect(buildRows([['VIP, Salon']], ['tags'])[0]).toEqual({ tags: 'VIP, Salon' })
+  })
+})
+
 describe('modèles de messages', () => {
   it('remplace les variables et signale celles qui manquent', () => {
     const vars = { prenom: 'Élodie', entreprise: '', devis: 'DEV-1' }

@@ -15,9 +15,11 @@ import { searchController } from '../controllers/searchController.js'
 import { statsController } from '../controllers/statsController.js'
 import { activityController } from '../controllers/activityController.js'
 import { userController } from '../controllers/userController.js'
+import { tagController } from '../controllers/tagController.js'
+import { notificationController as notif } from '../controllers/notificationController.js'
 import { pool } from '../config/db.js'
 import { requireAuth, requireAdmin } from '../middlewares/auth.js'
-import { forgotLimiter, uploadLimiter } from '../middlewares/rateLimit.js'
+import { forgotLimiter, uploadLimiter, calendarLimiter } from '../middlewares/rateLimit.js'
 import { MAX_UPLOAD_BYTES } from '../services/fileStorage.js'
 
 const router = Router()
@@ -33,6 +35,8 @@ router.get('/health', async (req, res) => {
   }
 })
 router.use('/auth', authRoutes)
+// Abonnement agenda : lu par Google Agenda / Apple / Outlook, sans session (le jeton secret fait office de clé)
+router.get('/calendar/:token', calendarLimiter, notif.calendarFeed)
 
 // ---- Tout le reste exige d'être connecté ----
 router.use(requireAuth)
@@ -73,6 +77,21 @@ router.get('/settings', settingsController.show)
 router.put('/settings', requireAdmin, settingsController.update)
 router.post('/settings/test-email', requireAdmin, settingsController.testEmail)
 router.post('/me/digest-preview', forgotLimiter, settingsController.testDigest)
+
+// Étiquettes : partagées par toute l'équipe
+router.get('/tags', tagController.list)
+router.post('/tags', tagController.create)
+router.put('/tags/:id', tagController.update)
+router.delete('/tags/:id', tagController.remove)
+
+// Notifications push et agenda de l'utilisateur connecté
+router.get('/me/push', notif.pushStatus)
+router.post('/me/push', notif.subscribe)
+router.post('/me/push/unsubscribe', notif.unsubscribe)
+router.post('/me/push/test', forgotLimiter, notif.testPush)
+router.get('/me/calendar', notif.calendarStatus)
+router.post('/me/calendar', notif.calendarCreate)
+router.delete('/me/calendar', notif.calendarRevoke)
 
 router.get('/team', userController.directory) // annuaire : attribuer un contact à un collègue
 router.use('/users', userRoutes)

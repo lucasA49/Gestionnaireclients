@@ -99,3 +99,23 @@ export const backupService = {
   create: () => api.post('/backups'),
   downloadUrl: (file) => `${API_URL}/backups/${encodeURIComponent(file)}`,
 }
+
+export const tagService = {
+  list: () => api.get('/tags'),
+  create: (data) => api.post('/tags', data),
+  update: (id, data) => api.put(`/tags/${id}`, data),
+  remove: (id) => api.delete(`/tags/${id}`),
+}
+
+export const pushService = {
+  status: () => api.get('/me/push'),
+  subscribe: (subscription) => api.post('/me/push', { subscription }),
+  unsubscribe: (endpoint) => api.post('/me/push/unsubscribe', { endpoint }),
+  test: () => api.post('/me/push/test'),
+}
+
+export const calendarService = {
+  status: () => api.get('/me/calendar'),
+  create: () => api.post('/me/calendar'),
+  revoke: () => api.delete('/me/calendar'),
+}

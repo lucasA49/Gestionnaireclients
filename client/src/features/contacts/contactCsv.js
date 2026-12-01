@@ -41,6 +41,7 @@ export const FIELDS = [
   { key: 'billing_frequency', label: 'Facturation', enum: BILLING, client: true, aliases: ['facturation', 'frequence', 'periodicite'] },
   { key: 'auto_renew', label: 'Reconduction tacite', bool: true, client: true, aliases: ['reconduction tacite', 'reconduction', 'renouvellement auto'] },
   { key: 'notice_days', label: 'Préavis (jours)', number: true, client: true, aliases: ['preavis', 'preavis jours'] },
+  { key: 'tags', label: 'Étiquettes', list: true, aliases: ['etiquettes', 'etiquette', 'tags', 'tag', 'labels', 'categories', 'segments'] },
   { key: 'notes', label: 'Notes', aliases: ['notes', 'note', 'commentaire', 'commentaires', 'remarques'] },
 ]
 
@@ -122,6 +123,7 @@ export function exportRows(contacts, kind) {
       if (f.datetime) return frDateTime(v)
       if (f.number) return frNumber(v)
       if (f.bool) return v ? 'Oui' : 'Non'
+      if (f.list) return (v ?? []).map((t) => t.name).join(', ')
       return v ?? ''
     }),
     c.owner_name ?? '',

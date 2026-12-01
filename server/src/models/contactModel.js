@@ -1,5 +1,13 @@
 import { query, queryOne, transaction } from '../config/db.js'
 import { buildInsert, buildUpdate, likeTerm } from '../utils/sql.js'
+import { TagModel } from './tagModel.js'
+
+// Ajoute les étiquettes à une liste de contacts
+async function withTags(contacts) {
+  if (!contacts.length) return contacts
+  const tags = await TagModel.forContacts(contacts.map((c) => c.id))
+  return contacts.map((c) => ({ ...c, tags: tags.get(c.id) ?? [] }))
+}
 
 export const CONTACT_FIELDS = [
   'kind', 'owner_id', 'first_name', 'last_name', 'job_title', 'email', 'phone',
@@ -33,7 +41,7 @@ function ownerFilter(owner, userId, where, values) {
 }
 
 export const ContactModel = {
-  async findAll({ kind, search, stage, status, owner, userId } = {}) {
+  async findAll({ kind, search, stage, status, owner, userId, tag } = {}) {
     const where = []
     const values = []
     if (kind) {
@@ -49,17 +57,22 @@ export const ContactModel = {
       values.push(status)
     }
     ownerFilter(owner, userId, where, values)
+    if (tag) {
+      where.push('EXISTS (SELECT 1 FROM contact_tags ct WHERE ct.contact_id = c.id AND ct.tag_id = ?)')
+      values.push(tag)
+    }
     if (search) {
       // Collation utf8mb4_unicode_ci : recherche insensible à la casse et aux accents
       const term = likeTerm(search)
       where.push('(c.first_name LIKE ? OR c.last_name LIKE ? OR c.company LIKE ? OR c.email LIKE ?)')
       values.push(term, term, term, term)
     }
-    return query(`${LIST_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.updated_at DESC, c.id`, values)
+    return withTags(await query(`${LIST_SELECT} ${where.length ? 'WHERE ' + where.join(' AND ') : ''} ORDER BY c.updated_at DESC, c.id`, values))
   },
 
   async findById(id) {
-    return queryOne(`${LIST_SELECT} WHERE c.id = ?`, [id])
+    const contact = await queryOne(`${LIST_SELECT} WHERE c.id = ?`, [id])
+    return contact ? (await withTags([contact]))[0] : null
   },
 
   async create(data) {
@@ -94,7 +107,7 @@ export const ContactModel = {
     const where = ['c.next_follow_up_at IS NOT NULL', "(c.kind = 'client' OR c.pipeline_stage <> 'perdu')"]
     const values = []
     ownerFilter(owner, userId, where, values)
-    return query(`${LIST_SELECT} WHERE ${where.join(' AND ')} ORDER BY c.next_follow_up_at ASC, c.id`, values)
+    return withTags(await query(`${LIST_SELECT} WHERE ${where.join(' AND ')} ORDER BY c.next_follow_up_at ASC, c.id`, values))
   },
 
   /** Emails déjà présents en base (comparaison insensible à la casse grâce à la collation) */
@@ -111,7 +124,11 @@ export const ContactModel = {
   /** Import en masse : tout ou rien (transaction) */
   async createMany(rows) {
     return transaction(async (db) => {
-      for (const row of rows) await db.query(buildInsert('contacts', row))
+      for (const { tags, ...row } of rows) {
+        const insert = buildInsert('contacts', row)
+        await db.query(insert)
+        if (tags?.length) await TagModel.setForContact(insert.id, await TagModel.idsForNames(tags, db), db)
+      }
       return rows.length
     })
   },

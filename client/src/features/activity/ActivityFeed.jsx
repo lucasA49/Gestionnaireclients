@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import {
   UserPlus, Pencil, Trash2, PartyPopper, ArrowRightLeft, BellRing, FilePlus2, FileText, Send, CheckCircle2, Upload, Package,
-  MessageSquareText, FileX2, Import, History,
+  MessageSquareText, FileX2, Import, History, Tag,
 } from 'lucide-react'
 import { EmptyState } from '../../components/ui/States.jsx'
 import { CHANNELS } from '../../lib/constants.js'
@@ -30,6 +30,8 @@ const ACTIONS = {
   'catalog.delete': { label: 'a supprimé une prestation', icon: Package, tone: 'text-rose-600 bg-rose-50' },
   'template.create': { label: 'a créé un modèle', icon: MessageSquareText, tone: 'text-indigo-600 bg-indigo-50' },
   'template.update': { label: 'a modifié un modèle', icon: MessageSquareText, tone: 'text-slate-600 bg-slate-100' },
+  'tag.create': { label: 'a créé une étiquette', icon: Tag, tone: 'text-indigo-600 bg-indigo-50' },
+  'tag.delete': { label: 'a supprimé une étiquette', icon: Tag, tone: 'text-rose-600 bg-rose-50' },
   'template.delete': { label: 'a supprimé un modèle', icon: MessageSquareText, tone: 'text-rose-600 bg-rose-50' },
 }
 

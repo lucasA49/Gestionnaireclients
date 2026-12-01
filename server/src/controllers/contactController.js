@@ -9,6 +9,8 @@ import { buildUpdate } from '../utils/sql.js'
 import { deleteFile } from '../services/fileStorage.js'
 import { log, contactLabel } from '../services/activityService.js'
 import { STAGE_LABELS } from '../config/labels.js'
+import { TagModel } from '../models/tagModel.js'
+import { cleanTagName } from './tagController.js'
 
 const ENUM_MAP = { kind: 'kind' }
 const OWNER_FILTER = /^(me|none|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i
@@ -26,6 +28,14 @@ async function findOr404(id) {
   const contact = await ContactModel.findById(id)
   if (!contact) throw new HttpError(404, 'Contact introuvable')
   return contact
+}
+
+/** tag_ids : liste d'identifiants d'étiquettes (undefined = ne pas modifier) */
+function tagIds(body) {
+  if (body.tag_ids === undefined) return undefined
+  if (!Array.isArray(body.tag_ids) || body.tag_ids.length > 50) throw new HttpError(400, 'Étiquettes invalides')
+  body.tag_ids.forEach(assertUuid)
+  return body.tag_ids
 }
 
 const ownerParam = (value) => {
@@ -52,6 +62,11 @@ function importRow(raw, kind) {
     if (n !== undefined) data[f] = n
   }
   if ('auto_renew' in data) data.auto_renew = Boolean(data.auto_renew)
+  // Étiquettes : liste de noms (« VIP, Salon 2026 » ou tableau), créées si elles n'existent pas
+  if (raw.tags !== undefined && raw.tags !== null && raw.tags !== '') {
+    const names = Array.isArray(raw.tags) ? raw.tags : String(raw.tags).split(/[,;|]/)
+    data.tags = [...new Set(names.map((n) => String(n).replace(/\s+/g, ' ').trim()).filter(Boolean))].map(cleanTagName).slice(0, 20)
+  }
   data.kind = kind
   if (kind === 'client') {
     data.client_status ??= 'actif'
@@ -62,8 +77,9 @@ function importRow(raw, kind) {
 
 export const contactController = {
   async list(req, res) {
-    const { kind, search, stage, status } = req.query
-    res.json(await ContactModel.findAll({ kind, search, stage, status, owner: ownerParam(req.query.owner), userId: req.user.id }))
+    const { kind, search, stage, status, tag } = req.query
+    if (tag) assertUuid(tag)
+    res.json(await ContactModel.findAll({ kind, search, stage, status, tag, owner: ownerParam(req.query.owner), userId: req.user.id }))
   },
 
   // Fiche complète : contact + historique + devis + documents
@@ -81,12 +97,17 @@ export const contactController = {
     const data = pick(req.body, CONTACT_FIELDS, ENUM_MAP)
     required(data, ['first_name', 'last_name'])
     checkOwner(data)
+    const tags = tagIds(req.body)
     if (data.owner_id === undefined) data.owner_id = req.user.id // par défaut : la personne qui crée la fiche
     if (data.kind === 'client') {
       data.client_status ??= 'actif'
       data.converted_at = new Date()
     }
-    const contact = await ContactModel.create(data)
+    let contact = await ContactModel.create(data)
+    if (tags?.length) {
+      await TagModel.setForContact(contact.id, tags)
+      contact = await ContactModel.findById(contact.id)
+    }
     await log(req, { action: 'contact.create', entity_type: 'contact', entity_id: contact.id, contact_id: contact.id, label: contactLabel(contact), details: contact.kind === 'client' ? 'Client' : 'Prospect' })
     res.status(201).json(contact)
   },
@@ -95,12 +116,18 @@ export const contactController = {
     const before = await findOr404(req.params.id)
     const data = pick(req.body, CONTACT_FIELDS, ENUM_MAP)
     checkOwner(data)
+    const tags = tagIds(req.body)
+    if (tags) await TagModel.setForContact(req.params.id, tags)
     const contact = await ContactModel.update(req.params.id, data)
 
     // Journal : on détaille les changements qui comptent
     const changes = []
     if (data.pipeline_stage && data.pipeline_stage !== before.pipeline_stage) changes.push(`Étape : ${STAGE_LABELS[before.pipeline_stage] ?? '—'} → ${STAGE_LABELS[data.pipeline_stage]}`)
     if (data.owner_id !== undefined && data.owner_id !== before.owner_id) changes.push(`Responsable : ${contact.owner_name ?? 'non attribué'}`)
+    if (tags) {
+      const names = (list) => list.map((t) => t.name).sort().join(', ')
+      if (names(before.tags) !== names(contact.tags)) changes.push(`Étiquettes : ${names(contact.tags) || 'aucune'}`)
+    }
     const action = changes.length && Object.keys(data).length === 1 && data.pipeline_stage ? 'contact.stage' : 'contact.update'
     await log(req, { action, entity_type: 'contact', entity_id: contact.id, contact_id: contact.id, label: contactLabel(contact), details: changes.join(' · ') || null })
     res.json(contact)

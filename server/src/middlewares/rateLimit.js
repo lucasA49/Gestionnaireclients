@@ -56,3 +56,13 @@ export const uploadLimiter = rateLimit({
   keyGenerator: (req) => req.user?.id ?? ipKeyGenerator(req.ip),
   message: message("Trop d'envois de fichiers. Réessayez dans quelques minutes."),
 })
+
+// Lien d'agenda (public, protégé par un jeton secret) : 60 lectures / 15 min par IP, anti-devinette
+export const calendarLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 60,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip,
+  message: message('Trop de requêtes.'),
+})

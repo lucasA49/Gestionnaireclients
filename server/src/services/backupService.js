@@ -6,6 +6,7 @@ import path from 'node:path'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { openConnection } from '../config/db.js'
+import { createDocumentsArchive, KEEP_AUTO_ARCHIVES } from './documentBackupService.js'
 
 // ---------------------------------------------------------------
 //  Sauvegardes MySQL / MariaDB en JavaScript pur (aucun outil externe) :
@@ -21,7 +22,8 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const DEFAULT_DIR = process.env.NODE_ENV === 'production' ? path.join(homedir(), 'gestion-clients-backups') : path.join(ROOT, 'backups')
 export const BACKUP_DIR = process.env.BACKUP_DIR ? path.resolve(ROOT, process.env.BACKUP_DIR) : DEFAULT_DIR
 const RETENTION_DAYS = Number(process.env.BACKUP_RETENTION_DAYS ?? 14)
-export const BACKUP_FILE = /^[a-z0-9_-]+-\d{8}-\d{6}\.sql\.gz$/
+// Sauvegardes de la base (.sql.gz) et archives des documents (.tar.gz)
+export const BACKUP_FILE = /^[a-z0-9_-]+-\d{8}-\d{6}\.(sql|tar)\.gz$/
 const BATCH = 500 // lignes par instruction INSERT
 
 // Connexion « brute » : valeurs relues exactement comme stockées (dates, montants en texte),
@@ -107,10 +109,19 @@ export async function listBackups() {
   return items.sort((a, b) => b.created_at.localeCompare(a.created_at))
 }
 
+/** Archive des documents clients, rangée avec les sauvegardes de la base */
+export const createDocumentsBackup = (options) => createDocumentsArchive(BACKUP_DIR, options)
+
 /** Supprime les sauvegardes automatiques plus anciennes que la durée de rétention */
 export async function pruneBackups() {
   const limit = Date.now() - RETENTION_DAYS * 86400000
   const removed = []
+  // Archives automatiques des documents (volumineuses) : seules les plus récentes sont gardées
+  const docArchives = (await listBackups()).filter((b) => b.file.startsWith('documents-auto-'))
+  for (const b of docArchives.slice(KEEP_AUTO_ARCHIVES)) {
+    await unlink(path.join(BACKUP_DIR, b.file))
+    removed.push(b.file)
+  }
   for (const b of await listBackups()) {
     // seules les sauvegardes automatiques (nuit, démarrage) expirent ; les manuelles sont conservées
     if ((b.file.includes('-auto-') || b.file.includes('-demarrage-')) && new Date(b.created_at).getTime() < limit) {
@@ -126,7 +137,7 @@ export async function pruneBackups() {
  * (MySQL ne permet pas d'annuler un changement de structure : faites une sauvegarde avant — le script s'en charge.)
  */
 export async function restoreBackup(file) {
-  if (!BACKUP_FILE.test(file)) throw new Error(`Nom de sauvegarde invalide : ${file}`)
+  if (!BACKUP_FILE.test(file) || !file.endsWith('.sql.gz')) throw new Error(`Nom de sauvegarde invalide : ${file}`)
   const full = path.join(BACKUP_DIR, file)
   if (!existsSync(full)) throw new Error(`Sauvegarde introuvable : ${file}`)
   const sql = gunzipSync(await readFile(full)).toString('utf8')
@@ -152,8 +163,9 @@ export function scheduleDailyBackup(log = console) {
     timer = setTimeout(async () => {
       try {
         const b = await createBackup('auto')
+        const docs = await createDocumentsBackup({ label: 'auto', onlyIfChanged: true })
         const removed = await pruneBackups()
-        log.info(`[sauvegarde] ${b.file} (${Math.round(b.size / 1024)} Ko)${removed.length ? `, ${removed.length} ancienne(s) supprimée(s)` : ''}`)
+        log.info(`[sauvegarde] ${b.file} (${Math.round(b.size / 1024)} Ko)${docs ? ` + ${docs.file} (${docs.count} documents)` : ''}${removed.length ? `, ${removed.length} ancienne(s) supprimée(s)` : ''}`)
       } catch (err) {
         log.error(`[sauvegarde] ÉCHEC : ${err.message}`)
       }

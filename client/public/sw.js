@@ -5,7 +5,7 @@
 //   - seuls les fichiers de l'interface (HTML, JS, CSS, polices, icônes) sont gardés en cache.
 //  Pages : réseau d'abord (toujours la dernière version), cache seulement hors connexion.
 // ---------------------------------------------------------------
-const VERSION = 'v1'
+const VERSION = 'v2'
 const SHELL = `shell-${VERSION}`
 const ASSETS = `assets-${VERSION}`
 const OFFLINE_URL = '/offline.html'
@@ -59,4 +59,39 @@ self.addEventListener('fetch', (event) => {
       ),
     )
   }
+})
+
+// ---------------------------------------------------------------
+//  Notifications push : rappels de relance envoyés par le serveur
+// ---------------------------------------------------------------
+self.addEventListener('push', (event) => {
+  let data = {}
+  try {
+    data = event.data ? event.data.json() : {}
+  } catch {
+    data = { body: event.data?.text() }
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'Gestionnaire Clients', {
+      body: data.body || '',
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: data.tag,
+      renotify: Boolean(data.tag),
+      data: { url: typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/' }, // uniquement des pages de l'application
+    }),
+  )
+})
+
+// Toucher la notification : ouvre (ou réutilise) l'application sur la bonne fiche
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = new URL(event.notification.data?.url || '/', self.location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
+      const win = wins.find((w) => new URL(w.url).origin === self.location.origin)
+      if (win) return win.focus().then((w) => w.navigate(url))
+      return self.clients.openWindow(url)
+    }),
+  )
 })

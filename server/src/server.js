@@ -6,6 +6,7 @@ import { migrationStatus, runMigrations } from './db/migrator.js'
 import { scheduleDailyBackup, createBackup, pruneBackups, BACKUP_DIR } from './services/backupService.js'
 import { bootstrapAdmin } from './services/bootstrapService.js'
 import { scheduleAlerts } from './services/alertService.js'
+import { schedulePushReminders } from './services/pushService.js'
 
 // ---------------------------------------------------------------
 //  Point d'entrée du serveur.
@@ -71,6 +72,7 @@ function startServer() {
 
   const stopBackups = scheduleDailyBackup()
   const stopAlerts = scheduleAlerts() // récapitulatif quotidien par email (relances, contrats, devis)
+  const stopPush = schedulePushReminders() // notification à l'heure de chaque relance
 
   // Arrêt propre : on termine les requêtes en cours avant de fermer la base
   let stopping = false
@@ -80,6 +82,7 @@ function startServer() {
     console.log(`\n${signal} reçu : arrêt en cours…`)
     stopBackups?.()
     stopAlerts?.()
+    stopPush?.()
     const force = setTimeout(() => process.exit(1), 10_000).unref()
     server.close(async () => {
       await pool.end().catch(() => {})

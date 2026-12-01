@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { UserRound, KeyRound, ShieldCheck, Save, Palette, BellRing, Smartphone, Download } from 'lucide-react'
+import { UserRound, KeyRound, ShieldCheck, Save, Palette, BellRing, Smartphone, Download, CalendarDays } from 'lucide-react'
+import PushSettings from '../features/notifications/PushSettings.jsx'
+import CalendarSettings from '../features/notifications/CalendarSettings.jsx'
 import PageHeader from '../components/PageHeader.jsx'
 import Button from '../components/ui/Button.jsx'
 import { Card, CardHeader } from '../components/ui/Card.jsx'
@@ -106,13 +108,22 @@ export default function Account() {
 
         <Card>
           <CardHeader icon={BellRing} title="Notifications" />
-          <div className="p-5">
+          <div className="space-y-5 p-5">
+            <PushSettings />
+            <div className="border-t border-slate-100" />
             <Toggle
               checked={user.digest_enabled !== false}
               onChange={toggleDigest}
               label="Récapitulatif quotidien par email"
               description="Chaque matin : vos relances du jour et en retard, les contrats à renouveler et les devis sans réponse."
             />
+          </div>
+        </Card>
+
+        <Card>
+          <CardHeader icon={CalendarDays} title="Agenda" description="Google Agenda, Apple Calendrier, Outlook" />
+          <div className="p-5">
+            <CalendarSettings />
           </div>
         </Card>
 
